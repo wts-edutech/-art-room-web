@@ -34,6 +34,18 @@ interface SocialProvider {
 
 const PROVIDERS: SocialProvider[] = [
   {
+    id: "ThaiD",
+    name: "ThaiD",
+    tagline: "ยืนยันตัวตนผ่านแอป ThaiD (กรมการปกครอง)",
+    placeholderEmail: "",
+    activeColor: "border-[#0F2B6B] bg-indigo-50/70 text-[#0F2B6B]",
+    icon: (
+      <div className="w-5 h-5 rounded-md bg-[#0F2B6B] text-white flex items-center justify-center font-black text-[9px] tracking-tighter flex-shrink-0 shadow-xs">
+        TH
+      </div>
+    ),
+  },
+  {
     id: "Google",
     name: "Google / Gmail",
     tagline: "สำหรับผู้ใช้งาน Google / Gmail",
@@ -97,11 +109,16 @@ export default function LoginPage() {
   const [showPasswordHint, setShowPasswordHint] = useState(false);
 
   // Guest Real Login State
-  const [selectedProvider, setSelectedProvider] = useState<string>("Google");
+  const [selectedProvider, setSelectedProvider] = useState<string>("ThaiD");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestName, setGuestName] = useState("");
   const [guestRole, setGuestRole] = useState("ผู้ปกครองนักเรียน");
   const [guestPhone, setGuestPhone] = useState("");
+  const [thaidStatus, setThaidStatus] = useState<{
+    configured: boolean;
+    missingKeys: string[];
+    redirectUri: string;
+  } | null>(null);
 
   // Anti-Bot Honeypot State
   const [honeypot, setHoneypot] = useState("");
@@ -120,6 +137,74 @@ export default function LoginPage() {
       setActiveTab("guest");
     } else if (params.get("tab") === "student") {
       setActiveTab("student");
+    }
+
+    // Fetch ThaiD OIDC configuration status
+    fetch("/api/auth/thaid/status")
+      .then((r) =>
+        r.ok
+          ? (r.json() as Promise<{
+              configured: boolean;
+              missingKeys: string[];
+              redirectUri: string;
+            }>)
+          : null
+      )
+      .then((data) => {
+        if (data) setThaidStatus(data);
+      })
+      .catch(() => {});
+
+    // Handle ThaiD OAuth callback result
+    if (params.get("thaid_success") === "1") {
+      setActiveTab("guest");
+      setSelectedProvider("ThaiD");
+      const cbRole = params.get("thaid_role") || "ประชาชนทั่วไป / ศิลปิน";
+      const cbEmail = params.get("thaid_email") || "verified@thaid.local";
+      setIsLoading(true);
+      fetch("/api/auth/session-check")
+        .then((r) => r.json() as Promise<{ active?: boolean; user?: { name?: string } }>)
+        .then(async (sessionData) => {
+          const verifiedName = sessionData?.user?.name;
+          if (sessionData?.active && verifiedName) {
+            setGuestAuth({
+              name: verifiedName,
+              email: cbEmail,
+              role: cbRole,
+              provider: "ThaiD",
+            });
+            await swalSuccess(
+              "ยืนยันตัวตน ThaiD สำเร็จ!",
+              `ยินดีต้อนรับคุณ ${verifiedName}`,
+              1400
+            );
+            window.location.href = "/?welcome=1";
+          } else {
+            setIsLoading(false);
+            swalError("เซสชันไม่สมบูรณ์", "ไม่สามารถยืนยันเซสชัน ThaiD ได้ กรุณาลองใหม่อีกครั้ง");
+          }
+        })
+        .catch(() => {
+          setIsLoading(false);
+          swalError("เชื่อมต่อไม่สำเร็จ", "เกิดข้อผิดพลาดในการตรวจสอบเซสชัน ThaiD");
+        });
+    } else if (params.get("thaid_error")) {
+      setActiveTab("guest");
+      setSelectedProvider("ThaiD");
+      const errCode = params.get("thaid_error");
+      const errDetail = params.get("thaid_detail");
+      const errorMessages: Record<string, string> = {
+        not_configured:
+          "ระบบยังไม่ได้ตั้งค่าคีย์เชื่อมต่อ ThaiD (THAID_CLIENT_ID / THAID_CLIENT_SECRET) กรุณาติดต่อผู้ดูแลระบบ หรือเลือกเข้าสู่ระบบผ่านช่องทางอื่นชั่วคราว",
+        oauth_denied: "ท่านได้ยกเลิกการยืนยันตัวตนผ่าน ThaiD หรือไม่ได้รับอนุญาต",
+        state_expired: "คำขอเข้าสู่ระบบหมดอายุ กรุณากดเข้าสู่ระบบด้วย ThaiD ใหม่อีกครั้ง",
+        state_mismatch: "รหัสความปลอดภัย (State) ไม่ตรงกัน กรุณาลองใหม่อีกครั้ง",
+        token_exchange_failed: "ไม่สามารถแลกเปลี่ยนโทเค็นกับระบบ ThaiD ได้ กรุณาตรวจสอบการตั้งค่า Client ID / Secret / API Key",
+        server_error: "เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์ ThaiD",
+      };
+      const msg = errorMessages[errCode || ""] || errDetail || "ไม่สามารถเข้าสู่ระบบด้วย ThaiD ได้";
+      setErrorMsg(msg);
+      swalError("เข้าสู่ระบบ ThaiD ไม่สำเร็จ", msg);
     }
   }, []);
 
@@ -293,6 +378,20 @@ export default function LoginPage() {
       swalError("เชื่อมต่อไม่สำเร็จ", netErr);
       setIsLoading(false);
     }
+  };
+
+  const handleThaiDLogin = () => {
+    if (isLoading || lockoutTimer > 0) return;
+    if (thaidStatus && !thaidStatus.configured) {
+      swalWarning(
+        "ยังไม่ได้ตั้งค่าคีย์ ThaiD OIDC",
+        `กรุณาเพิ่มตัวแปรสภาพแวดล้อม ${thaidStatus.missingKeys.join(", ")} ในระบบ (.env / Vercel) และลงทะเบียน Redirect URI: ${thaidStatus.redirectUri}`
+      );
+      return;
+    }
+    setIsLoading(true);
+    const loginUrl = `/api/auth/thaid/login?role=${encodeURIComponent(guestRole)}`;
+    window.location.href = loginUrl;
   };
 
   const currentProviderConfig = PROVIDERS.find(p => p.id === selectedProvider) || PROVIDERS[0];
@@ -548,7 +647,7 @@ export default function LoginPage() {
               <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">
                 เลือกช่องทางการเข้าใช้งาน
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {PROVIDERS.map((item) => {
                   const isSelected = selectedProvider === item.id;
                   return (
@@ -572,16 +671,99 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* Provider Info Banner */}
-            <div className="bg-blue-50/70 border border-blue-100 rounded-2xl p-3 mb-5 flex items-start gap-2.5">
-              <Info className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
-              <p className="text-xs text-blue-900 leading-relaxed">
-                เข้าสู่ระบบผ่านช่องทาง <span className="font-bold text-blue-700">{currentProviderConfig.name}</span> — ระบบจะบันทึกอีเมลและชื่อจริงของท่านไว้ในระบบหลังบ้านเพื่อความปลอดภัย
-              </p>
-            </div>
+            {selectedProvider === "ThaiD" ? (
+              <div className="space-y-4">
+                {/* ThaiD Info Banner */}
+                <div className="bg-indigo-50/80 border border-indigo-200/80 rounded-2xl p-3.5 flex items-start gap-2.5">
+                  <ShieldCheck className="w-4 h-4 text-[#0F2B6B] flex-shrink-0 mt-0.5" />
+                  <p className="text-xs text-indigo-950 leading-relaxed">
+                    เข้าสู่ระบบผ่าน <span className="font-bold text-[#0F2B6B]">ThaiD (กรมการปกครอง)</span> — ระบบจะนำท่านไปยืนยันตัวตนผ่านแอปพลิเคชัน ThaiD อย่างปลอดภัย และดึงชื่อ-นามสกุลจริงให้อัตโนมัติโดยไม่ต้องกรอกอีเมล
+                  </p>
+                </div>
 
-            {/* Real Login Form */}
-            <form onSubmit={handleGuestLogin} className="space-y-4">
+                {/* Missing Credentials Warning */}
+                {thaidStatus && !thaidStatus.configured && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 space-y-1.5">
+                    <div className="flex items-center gap-1.5 font-bold text-amber-800">
+                      <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                      <span>ยังไม่ได้ตั้งค่าคีย์เชื่อมต่อ ThaiD (ENV)</span>
+                    </div>
+                    <p className="leading-relaxed text-amber-800/90">
+                      ผู้ดูแลระบบต้องเพิ่มตัวแปร{" "}
+                      <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[11px]">
+                        {thaidStatus.missingKeys.join(", ")}
+                      </code>{" "}
+                      และตั้งค่า Callback URL:{" "}
+                      <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[11px] break-all">
+                        {thaidStatus.redirectUri}
+                      </code>
+                    </p>
+                  </div>
+                )}
+
+                {/* Role Selector */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-gray-700" htmlFor="thaidRole">
+                    สถานะผู้เข้าใช้งาน <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    id="thaidRole"
+                    value={guestRole}
+                    onChange={(e) => setGuestRole(e.target.value)}
+                    className="w-full h-11 px-3.5 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-[#0F2B6B] focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-sm font-medium text-gray-800"
+                  >
+                    <option value="ผู้ปกครองนักเรียน">ผู้ปกครองนักเรียน (Parent)</option>
+                    <option value="ประชาชนทั่วไป / ศิลปิน">ประชาชนทั่วไป / ผู้สนใจศิลปะ</option>
+                    <option value="ศิษย์เก่าโรงเรียนวชิรธรรมสาธิต">ศิษย์เก่าโรงเรียนวชิรธรรมสาธิต (Alumni)</option>
+                    <option value="ครู / บุคลากรทางการศึกษา">ครู / บุคลากรทางการศึกษา</option>
+                  </select>
+                </div>
+
+                {/* ThaiD Login Button */}
+                <Button
+                  type="button"
+                  onClick={handleThaiDLogin}
+                  disabled={isLoading || lockoutTimer > 0}
+                  className="w-full h-12 rounded-xl text-md shadow-md shadow-indigo-900/20 hover:shadow-lg hover:shadow-indigo-900/30 bg-[#0F2B6B] hover:bg-[#173B8F] text-white transition-all mt-2 font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {isLoading ? (
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      <span>กำลังเชื่อมต่อ ThaiD...</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2.5">
+                      <span className="px-1.5 py-0.5 rounded bg-white text-[#0F2B6B] font-black text-[11px] tracking-tight">
+                        ThaiD
+                      </span>
+                      <span>เข้าสู่ระบบด้วย ThaiD</span>
+                    </div>
+                  )}
+                </Button>
+
+                {/* Back to Home */}
+                <div className="mt-3.5 text-center">
+                  <Link
+                    href="/"
+                    className="inline-flex items-center justify-center gap-2 text-xs sm:text-sm text-gray-500 hover:text-[#0F2B6B] font-semibold transition-all py-1.5 px-4 rounded-xl hover:bg-indigo-50/60 cursor-pointer group"
+                  >
+                    <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
+                    <span>กลับสู่หน้าหลัก</span>
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Provider Info Banner */}
+                <div className="bg-blue-50/70 border border-blue-100 rounded-2xl p-3 mb-5 flex items-start gap-2.5">
+                  <Info className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
+                  <p className="text-xs text-blue-900 leading-relaxed">
+                    เข้าสู่ระบบผ่านช่องทาง <span className="font-bold text-blue-700">{currentProviderConfig.name}</span> — ระบบจะบันทึกอีเมลและชื่อจริงของท่านไว้ในระบบหลังบ้านเพื่อความปลอดภัย
+                  </p>
+                </div>
+
+                {/* Real Login Form */}
+                <form onSubmit={handleGuestLogin} className="space-y-4">
               
               {/* Email Input */}
               <div className="space-y-1.5">
@@ -701,7 +883,9 @@ export default function LoginPage() {
                   <span>กลับสู่หน้าหลัก</span>
                 </Link>
               </div>
-            </form>
+                </form>
+              </>
+            )}
 
             {/* Legal Notice */}
             <div className="mt-5 pt-3 text-center">
