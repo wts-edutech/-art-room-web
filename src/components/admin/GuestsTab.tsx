@@ -1,14 +1,42 @@
 "use client";
 
-import { swalAlert, swalConfirm } from "@/lib/swal";
+import { swalAlert, swalConfirm, swalSuccess, swalError } from "@/lib/swal";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Trash2, Users, Search, AlertTriangle, Mail, Phone, ShieldCheck, Globe } from "lucide-react";
+import {
+  Trash2,
+  Users,
+  Search,
+  AlertTriangle,
+  Mail,
+  ShieldCheck,
+  Settings2,
+  Copy,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  KeyRound,
+} from "lucide-react";
 
 export default function GuestsTab() {
   const [guests, setGuests] = useState<any[]>([]);
   const [searchGuestInput, setSearchGuestInput] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+
+  // ThaiD Admin Config State
+  const [showThaiDSettings, setShowThaiDSettings] = useState(false);
+  const [thaidConfigured, setThaidConfigured] = useState(false);
+  const [thaidSource, setThaidSource] = useState<string>("none");
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const [hasClientSecret, setHasClientSecret] = useState(false);
+  const [apiKey, setApiKey] = useState("");
+  const [hasApiKey, setHasApiKey] = useState(false);
+  const [scope, setScope] = useState("openid pid title given_name family_name name");
+  const [baseUrl, setBaseUrl] = useState("https://imauth.bora.dopa.go.th");
+  const [redirectUri, setRedirectUri] = useState("https://artroom-wts.com/api/auth/thaid/callback");
+  const [isSavingThaiD, setIsSavingThaiD] = useState(false);
+  const [copiedUri, setCopiedUri] = useState(false);
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -24,9 +52,89 @@ export default function GuestsTab() {
     }
   };
 
+  const fetchThaiDAdminConfig = async () => {
+    try {
+      const res = await fetch("/api/auth/guest?thaid=admin-config");
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        configured?: boolean;
+        clientId?: string;
+        hasClientSecret?: boolean;
+        hasApiKey?: boolean;
+        scope?: string;
+        baseUrl?: string;
+        redirectUri?: string;
+        source?: string;
+      };
+      setThaidConfigured(Boolean(data.configured));
+      setThaidSource(data.source || "none");
+      setClientId(data.clientId || "");
+      setHasClientSecret(Boolean(data.hasClientSecret));
+      setHasApiKey(Boolean(data.hasApiKey));
+      if (data.scope) setScope(data.scope);
+      if (data.baseUrl) setBaseUrl(data.baseUrl);
+      if (data.redirectUri) setRedirectUri(data.redirectUri);
+      if (!data.configured) setShowThaiDSettings(true);
+    } catch (err) {
+      console.error("Failed to fetch ThaiD config", err);
+    }
+  };
+
   useEffect(() => {
     fetchData();
+    fetchThaiDAdminConfig();
   }, []);
+
+  const handleSaveThaiDConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!clientId.trim()) {
+      swalError("ข้อมูลไม่ครบ", "กรุณาระบุ Client ID ที่ได้รับจากกรมการปกครอง");
+      return;
+    }
+    if (!hasClientSecret && !clientSecret.trim()) {
+      swalError("ข้อมูลไม่ครบ", "กรุณาระบุ Client Secret ที่ได้รับจากกรมการปกครอง");
+      return;
+    }
+
+    setIsSavingThaiD(true);
+    try {
+      const res = await fetch("/api/auth/guest", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId: clientId.trim(),
+          clientSecret: clientSecret.trim() ? clientSecret.trim() : "KEEP_EXISTING",
+          apiKey: apiKey.trim() ? apiKey.trim() : hasApiKey ? "KEEP_EXISTING" : "",
+          scope: scope.trim(),
+          baseUrl: baseUrl.trim(),
+        }),
+      });
+      const data = (await res.json()) as { success?: boolean; error?: string };
+      if (res.ok && data.success) {
+        setClientSecret("");
+        setApiKey("");
+        await fetchThaiDAdminConfig();
+        await swalSuccess(
+          "บันทึกสำเร็จ!",
+          "เปิดใช้งานระบบสแกน QR ยืนยันตัวตน ThaID กรมการปกครองเรียบร้อยแล้ว"
+        );
+      } else {
+        swalError("บันทึกไม่สำเร็จ", data.error || "ไม่สามารถบันทึกการตั้งค่าได้");
+      }
+    } catch {
+      swalError("เชื่อมต่อไม่สำเร็จ", "เกิดข้อผิดพลาดในการบันทึกข้อมูล");
+    } finally {
+      setIsSavingThaiD(false);
+    }
+  };
+
+  const handleCopyRedirectUri = async () => {
+    try {
+      await navigator.clipboard.writeText(redirectUri);
+      setCopiedUri(true);
+      setTimeout(() => setCopiedUri(false), 2000);
+    } catch {}
+  };
 
   const handleDeleteGuest = async (id: string) => {
     if (!await swalConfirm(`คุณแน่ใจหรือไม่ที่จะลบประวัติการเข้าใช้งานรหัส ${id}?`)) return;
@@ -69,12 +177,159 @@ export default function GuestsTab() {
       (g.name && String(g.name).toLowerCase().includes(q)) ||
       (g.email && String(g.email).toLowerCase().includes(q)) ||
       (g.phone && String(g.phone).includes(q)) ||
-      (g.role && String(g.role).toLowerCase().includes(q))
+      (g.role && String(g.role).toLowerCase().includes(q)) ||
+      (g.provider && String(g.provider).toLowerCase().includes(q))
     );
   });
 
   return (
     <div className="space-y-5 font-prompt">
+      {/* ThaiD (DOPA OIDC) Admin Configuration Card */}
+      <div className="bg-white rounded-2xl shadow-2xs border border-indigo-200/80 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowThaiDSettings((v) => !v)}
+          className="w-full px-5 py-3.5 flex items-center justify-between bg-indigo-50/50 hover:bg-indigo-50/80 transition-colors cursor-pointer text-left"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#0F2B6B] text-white flex items-center justify-center font-black text-xs tracking-tight shadow-2xs">
+              TH
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm sm:text-base font-bold font-kanit text-gray-900">
+                  ตั้งค่าเชื่อมต่อ ThaID กรมการปกครอง (imauth.bora.dopa.go.th)
+                </h3>
+                {thaidConfigured ? (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
+                    <ShieldCheck className="w-3 h-3" />
+                    พร้อมใช้งานแล้ว ({thaidSource === "env" ? "ENV" : "ตั้งค่าหลังบ้าน"})
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                    รอกรอก Client ID / Secret
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-gray-500 mt-0.5">
+                ใส่ Client ID และ Client Secret ของโรงเรียนเพื่อให้ผู้ปกครอง/บุคคลทั่วไปกดปุ่ม ThaID แล้วสแกน QR ยืนยันตัวตนได้อัตโนมัติ
+              </p>
+            </div>
+          </div>
+          <div className="text-gray-500 pl-2">
+            {showThaiDSettings ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </div>
+        </button>
+
+        {showThaiDSettings && (
+          <form onSubmit={handleSaveThaiDConfig} className="p-5 border-t border-indigo-100 space-y-4 bg-white">
+            {/* Redirect URI Box */}
+            <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <span className="text-[11px] font-bold text-gray-600">
+                  Redirect URI (ใช้แจ้งลงทะเบียนกับกรมการปกครอง BORA)
+                </span>
+                <p className="text-xs font-mono text-[#0F2B6B] font-semibold break-all">
+                  {redirectUri}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyRedirectUri}
+                className="h-8 px-3 rounded-lg border border-gray-200 bg-white hover:bg-gray-100 text-xs font-semibold text-gray-700 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                {copiedUri ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedUri ? "คัดลอกแล้ว" : "คัดลอก URL"}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-gray-700">
+                  Client ID <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={clientId}
+                  onChange={(e) => setClientId(e.target.value)}
+                  placeholder="ระบุ Client ID จากกรมการปกครอง"
+                  className="w-full h-9 px-3 rounded-xl border border-gray-200 focus:border-[#0F2B6B] focus:ring-1 focus:ring-[#0F2B6B] outline-none text-xs font-mono"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-gray-700 flex items-center justify-between">
+                  <span>Client Secret <span className="text-red-500">*</span></span>
+                  {hasClientSecret && (
+                    <span className="text-[10px] text-emerald-600 font-semibold">บันทึกไว้แล้ว (เว้นว่างได้หากไม่เปลี่ยน)</span>
+                  )}
+                </label>
+                <input
+                  type="password"
+                  value={clientSecret}
+                  onChange={(e) => setClientSecret(e.target.value)}
+                  placeholder={hasClientSecret ? "•••••••••••••••• (บันทึกไว้แล้ว)" : "ระบุ Client Secret จากกรมการปกครอง"}
+                  className="w-full h-9 px-3 rounded-xl border border-gray-200 focus:border-[#0F2B6B] focus:ring-1 focus:ring-[#0F2B6B] outline-none text-xs font-mono"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-gray-700 flex items-center justify-between">
+                  <span>API Key (ถ้ามี)</span>
+                  {hasApiKey && (
+                    <span className="text-[10px] text-emerald-600 font-semibold">บันทึกไว้แล้ว</span>
+                  )}
+                </label>
+                <input
+                  type="password"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder={hasApiKey ? "•••••••••••••••• (บันทึกไว้แล้ว)" : "ระบุ API Key (หากได้รับจาก BORA)"}
+                  className="w-full h-9 px-3 rounded-xl border border-gray-200 focus:border-[#0F2B6B] focus:ring-1 focus:ring-[#0F2B6B] outline-none text-xs font-mono"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-gray-700">
+                  ThaID Server URL (Sandbox / Production)
+                </label>
+                <input
+                  type="url"
+                  value={baseUrl}
+                  onChange={(e) => setBaseUrl(e.target.value)}
+                  placeholder="https://imauth.bora.dopa.go.th"
+                  className="w-full h-9 px-3 rounded-xl border border-gray-200 focus:border-[#0F2B6B] focus:ring-1 focus:ring-[#0F2B6B] outline-none text-xs font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-gray-700">
+                OIDC Scope (ตามสิทธิ์ที่ขออนุมัติจากกรมการปกครอง)
+              </label>
+              <input
+                type="text"
+                value={scope}
+                onChange={(e) => setScope(e.target.value)}
+                placeholder="openid pid title given_name family_name name"
+                className="w-full h-9 px-3 rounded-xl border border-gray-200 focus:border-[#0F2B6B] focus:ring-1 focus:ring-[#0F2B6B] outline-none text-xs font-mono"
+              />
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <Button
+                type="submit"
+                disabled={isSavingThaiD}
+                className="h-9 px-4 rounded-xl bg-[#0F2B6B] hover:bg-[#173B8F] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>{isSavingThaiD ? "กำลังบันทึก..." : "บันทึกและเปิดใช้งาน ThaID"}</span>
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
+
       <div className="bg-white rounded-2xl shadow-2xs border border-gray-200 overflow-hidden">
         
         {/* Header Section */}
@@ -95,7 +350,7 @@ export default function GuestsTab() {
             </div>
             <input
               type="text"
-              placeholder="ค้นหาชื่อ, อีเมล, เบอร์โทร..."
+              placeholder="ค้นหาชื่อ, อีเมล, เบอร์โทร, ช่องทาง..."
               value={searchGuestInput}
               onChange={(e) => setSearchGuestInput(e.target.value)}
               className="w-full h-9 pl-9 pr-3 rounded-xl border border-gray-200 focus:border-orange-500 focus:ring-1 focus:ring-orange-500 outline-none text-xs bg-white shadow-2xs"
@@ -131,7 +386,7 @@ export default function GuestsTab() {
                 <tr>
                   <th scope="col" className="px-4 py-3 font-bold">วัน-เวลา เข้าใช้งาน</th>
                   <th scope="col" className="px-4 py-3 font-bold">ชื่อ - นามสกุล</th>
-                  <th scope="col" className="px-4 py-3 font-bold">อีเมลที่ใช้งาน (Email)</th>
+                  <th scope="col" className="px-4 py-3 font-bold">อีเมล / รหัสอ้างอิง</th>
                   <th scope="col" className="px-4 py-3 font-bold">สถานะ / ช่องทาง</th>
                   <th scope="col" className="px-4 py-3 font-bold">เบอร์โทรศัพท์</th>
                   <th scope="col" className="px-4 py-3 font-bold text-center">จัดการ</th>
@@ -159,11 +414,16 @@ export default function GuestsTab() {
                         <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           {guest.role || 'บุคคลทั่วไป'}
                         </span>
-                        {guest.provider && guest.provider !== 'Email' && (
+                        {guest.provider === 'ThaiD' ? (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#0F2B6B] text-white inline-flex items-center gap-1">
+                            <ShieldCheck className="w-3 h-3" />
+                            ThaID ยืนยันตัวตน
+                          </span>
+                        ) : guest.provider && guest.provider !== 'Email' ? (
                           <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-gray-100 text-gray-600">
                             {guest.provider}
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     </td>
                     <td className="px-4 py-3">

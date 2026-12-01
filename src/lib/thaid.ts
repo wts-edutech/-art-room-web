@@ -1,9 +1,18 @@
 /**
  * ThaiD (DOPA - กรมการปกครอง) OpenID Connect / OAuth 2.0 Helper
- * Edge Runtime & Cloudflare Pages compatible (reads both Cloudflare env & process.env).
+ * Supports configuration via Admin Dashboard (D1 site_settings) OR Cloudflare Pages ENV / process.env.
  */
 
 import { getRequestContext } from '@cloudflare/next-on-pages';
+
+export interface ThaiDStoredSettings {
+  clientId?: string;
+  clientSecret?: string;
+  apiKey?: string;
+  scope?: string;
+  baseUrl?: string; // e.g. https://imauth.bora.dopa.go.th (or Sandbox URL if provided by BORA)
+  updatedAt?: string;
+}
 
 export interface ThaiDConfig {
   configured: boolean;
@@ -13,6 +22,8 @@ export interface ThaiDConfig {
   apiKey: string;
   redirectUri: string;
   scope: string;
+  baseUrl: string;
+  source: 'd1' | 'env' | 'none';
 }
 
 export interface ThaiDEndpoints {
@@ -21,13 +32,28 @@ export interface ThaiDEndpoints {
   userinfoEndpoint: string;
 }
 
-const DEFAULT_ENDPOINTS: ThaiDEndpoints = {
-  authorizationEndpoint: 'https://imauth.bora.dopa.go.th/api/v2/oauth2/auth/',
-  tokenEndpoint: 'https://imauth.bora.dopa.go.th/api/v2/oauth2/token/',
-  userinfoEndpoint: 'https://imauth.bora.dopa.go.th/api/v2/oauth2/userinfo/',
-};
+const DEFAULT_BASE_URL = 'https://imauth.bora.dopa.go.th';
+const SETTINGS_KEY = 'thaid_oidc_config';
 
-const DISCOVERY_URL = 'https://imauth.bora.dopa.go.th/.well-known/openid-configuration';
+interface D1Like {
+  prepare(query: string): {
+    bind(...values: unknown[]): {
+      first<T = Record<string, unknown>>(): Promise<T | null>;
+      run(): Promise<unknown>;
+    };
+    first<T = Record<string, unknown>>(): Promise<T | null>;
+    run(): Promise<unknown>;
+  };
+}
+
+function getD1(): D1Like | null {
+  try {
+    const env = getRequestContext()?.env as unknown as { DB?: D1Like } | undefined;
+    return env?.DB || null;
+  } catch {
+    return null;
+  }
+}
 
 function readEnv(key: string): string {
   try {
@@ -36,39 +62,140 @@ function readEnv(key: string): string {
       return cfEnv[key]!.trim();
     }
   } catch {
-    // Fallback to process.env outside Cloudflare request context
+    // Ignore outside Cloudflare context
   }
   return (process.env[key] || '').trim();
 }
 
-export function getThaiDConfig(origin: string): ThaiDConfig {
-  const clientId = readEnv('THAID_CLIENT_ID');
-  const clientSecret = readEnv('THAID_CLIENT_SECRET');
-  const apiKey = readEnv('THAID_API_KEY');
+async function readStoredThaiDSettings(): Promise<ThaiDStoredSettings | null> {
+  const d1 = getD1();
+  if (!d1) return null;
+  try {
+    const row = await d1
+      .prepare(`SELECT value FROM site_settings WHERE key = ?`)
+      .bind(SETTINGS_KEY)
+      .first<{ value?: string }>();
+    if (row?.value) {
+      return JSON.parse(row.value) as ThaiDStoredSettings;
+    }
+  } catch {
+    // Table may not exist yet
+  }
+  return null;
+}
+
+export async function saveThaiDSettings(input: ThaiDStoredSettings): Promise<void> {
+  const d1 = getD1();
+  if (!d1) {
+    throw new Error('ไม่พบฐานข้อมูล D1 สำหรับบันทึกการตั้งค่า');
+  }
+
+  await d1
+    .prepare(`
+      CREATE TABLE IF NOT EXISTS site_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+      )
+    `)
+    .run();
+
+  const existing = (await readStoredThaiDSettings()) || {};
+  const updatedAt = new Date().toISOString();
+
+  // Keep existing secret/apiKey if admin leaves masked field blank while updating other fields
+  const merged: ThaiDStoredSettings = {
+    clientId: input.clientId !== undefined ? input.clientId.trim() : (existing.clientId || ''),
+    clientSecret:
+      input.clientSecret !== undefined && input.clientSecret !== 'KEEP_EXISTING'
+        ? input.clientSecret.trim()
+        : (existing.clientSecret || ''),
+    apiKey:
+      input.apiKey !== undefined && input.apiKey !== 'KEEP_EXISTING'
+        ? input.apiKey.trim()
+        : (existing.apiKey || ''),
+    scope:
+      (input.scope !== undefined ? input.scope.trim() : existing.scope) ||
+      'openid pid title given_name family_name name',
+    baseUrl:
+      (input.baseUrl !== undefined ? input.baseUrl.trim() : existing.baseUrl)?.replace(/\/+$/, '') ||
+      DEFAULT_BASE_URL,
+    updatedAt,
+  };
+
+  await d1
+    .prepare(`
+      INSERT INTO site_settings (key, value, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+    `)
+    .bind(SETTINGS_KEY, JSON.stringify(merged), updatedAt)
+    .run();
+}
+
+export async function getThaiDConfig(origin: string): Promise<ThaiDConfig> {
+  const stored = await readStoredThaiDSettings();
+
+  const d1ClientId = (stored?.clientId || '').trim();
+  const d1ClientSecret = (stored?.clientSecret || '').trim();
+  const d1ApiKey = (stored?.apiKey || '').trim();
+
+  const envClientId = readEnv('THAID_CLIENT_ID');
+  const envClientSecret = readEnv('THAID_CLIENT_SECRET');
+  const envApiKey = readEnv('THAID_API_KEY');
+
+  const useD1 = Boolean(d1ClientId && d1ClientSecret);
+  const clientId = useD1 ? d1ClientId : envClientId || d1ClientId;
+  const clientSecret = useD1 ? d1ClientSecret : envClientSecret || d1ClientSecret;
+  const apiKey = useD1 ? d1ApiKey || envApiKey : envApiKey || d1ApiKey;
+
+  const baseUrl = (
+    stored?.baseUrl ||
+    readEnv('THAID_BASE_URL') ||
+    DEFAULT_BASE_URL
+  ).replace(/\/+$/, '');
+
   const redirectUri =
     readEnv('THAID_REDIRECT_URI') ||
     `${origin.replace(/\/+$/, '')}/api/auth/thaid/callback`;
+
   const scope =
+    stored?.scope ||
     readEnv('THAID_SCOPE') ||
     'openid pid title given_name family_name name';
 
   const missingKeys: string[] = [];
   if (!clientId) missingKeys.push('THAID_CLIENT_ID');
   if (!clientSecret) missingKeys.push('THAID_CLIENT_SECRET');
-  if (!apiKey) missingKeys.push('THAID_API_KEY');
+
+  const configured = Boolean(clientId && clientSecret);
+  const source: 'd1' | 'env' | 'none' = useD1
+    ? 'd1'
+    : envClientId && envClientSecret
+      ? 'env'
+      : 'none';
 
   return {
-    configured: Boolean(clientId && clientSecret),
+    configured,
     missingKeys,
     clientId,
     clientSecret,
     apiKey,
     redirectUri,
     scope,
+    baseUrl,
+    source,
   };
 }
 
-export async function getThaiDEndpoints(): Promise<ThaiDEndpoints> {
+export async function getThaiDEndpoints(baseUrl: string = DEFAULT_BASE_URL): Promise<ThaiDEndpoints> {
+  const cleanBase = (baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, '');
+  const fallback: ThaiDEndpoints = {
+    authorizationEndpoint: `${cleanBase}/api/v2/oauth2/auth/`,
+    tokenEndpoint: `${cleanBase}/api/v2/oauth2/token/`,
+    userinfoEndpoint: `${cleanBase}/api/v2/oauth2/userinfo/`,
+  };
+
   const envAuth = readEnv('THAID_AUTH_URL');
   const envToken = readEnv('THAID_TOKEN_URL');
   const envUserinfo = readEnv('THAID_USERINFO_URL');
@@ -77,14 +204,14 @@ export async function getThaiDEndpoints(): Promise<ThaiDEndpoints> {
     return {
       authorizationEndpoint: envAuth,
       tokenEndpoint: envToken,
-      userinfoEndpoint: envUserinfo || DEFAULT_ENDPOINTS.userinfoEndpoint,
+      userinfoEndpoint: envUserinfo || fallback.userinfoEndpoint,
     };
   }
 
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4000);
-    const res = await fetch(DISCOVERY_URL, {
+    const res = await fetch(`${cleanBase}/.well-known/openid-configuration`, {
       signal: controller.signal,
       headers: { Accept: 'application/json' },
     });
@@ -93,19 +220,19 @@ export async function getThaiDEndpoints(): Promise<ThaiDEndpoints> {
     if (res.ok) {
       const doc = (await res.json()) as Record<string, string>;
       return {
-        authorizationEndpoint: envAuth || doc.authorization_endpoint || DEFAULT_ENDPOINTS.authorizationEndpoint,
-        tokenEndpoint: envToken || doc.token_endpoint || DEFAULT_ENDPOINTS.tokenEndpoint,
-        userinfoEndpoint: envUserinfo || doc.userinfo_endpoint || DEFAULT_ENDPOINTS.userinfoEndpoint,
+        authorizationEndpoint: envAuth || doc.authorization_endpoint || fallback.authorizationEndpoint,
+        tokenEndpoint: envToken || doc.token_endpoint || fallback.tokenEndpoint,
+        userinfoEndpoint: envUserinfo || doc.userinfo_endpoint || fallback.userinfoEndpoint,
       };
     }
   } catch {
-    // Fallback to standard DOPA v2 endpoints if discovery is unreachable
+    // Fallback to standard BORA v2 paths
   }
 
   return {
-    authorizationEndpoint: envAuth || DEFAULT_ENDPOINTS.authorizationEndpoint,
-    tokenEndpoint: envToken || DEFAULT_ENDPOINTS.tokenEndpoint,
-    userinfoEndpoint: envUserinfo || DEFAULT_ENDPOINTS.userinfoEndpoint,
+    authorizationEndpoint: envAuth || fallback.authorizationEndpoint,
+    tokenEndpoint: envToken || fallback.tokenEndpoint,
+    userinfoEndpoint: envUserinfo || fallback.userinfoEndpoint,
   };
 }
 

@@ -109,7 +109,7 @@ export default function LoginPage() {
   const [showPasswordHint, setShowPasswordHint] = useState(false);
 
   // Guest Real Login State
-  const [selectedProvider, setSelectedProvider] = useState<string>("ThaiD");
+  const [selectedProvider, setSelectedProvider] = useState<string>("Google");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestName, setGuestName] = useState("");
   const [guestRole, setGuestRole] = useState("ผู้ปกครองนักเรียน");
@@ -195,12 +195,12 @@ export default function LoginPage() {
       const errDetail = params.get("thaid_detail");
       const errorMessages: Record<string, string> = {
         not_configured:
-          "ระบบยังไม่ได้ตั้งค่าคีย์เชื่อมต่อ ThaiD (THAID_CLIENT_ID / THAID_CLIENT_SECRET) กรุณาติดต่อผู้ดูแลระบบ หรือเลือกเข้าสู่ระบบผ่านช่องทางอื่นชั่วคราว",
-        oauth_denied: "ท่านได้ยกเลิกการยืนยันตัวตนผ่าน ThaiD หรือไม่ได้รับอนุญาต",
-        state_expired: "คำขอเข้าสู่ระบบหมดอายุ กรุณากดเข้าสู่ระบบด้วย ThaiD ใหม่อีกครั้ง",
+          "ระบบยืนยันตัวตน ThaID อยู่ระหว่างรอผู้ดูแลระบบกรอก Client ID / Client Secret ของโรงเรียน (ตั้งค่าได้ที่หน้าผู้ดูแลระบบ > บุคคลทั่วไป)",
+        oauth_denied: "ท่านได้ยกเลิกการยืนยันตัวตนผ่านแอป ThaID หรือไม่ได้รับอนุญาต",
+        state_expired: "คำขอเข้าสู่ระบบหมดอายุ กรุณากดปุ่ม ThaID เพื่อสแกนยืนยันตัวตนใหม่อีกครั้ง",
         state_mismatch: "รหัสความปลอดภัย (State) ไม่ตรงกัน กรุณาลองใหม่อีกครั้ง",
-        token_exchange_failed: "ไม่สามารถแลกเปลี่ยนโทเค็นกับระบบ ThaiD ได้ กรุณาตรวจสอบการตั้งค่า Client ID / Secret / API Key",
-        server_error: "เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์ ThaiD",
+        token_exchange_failed: "ไม่สามารถแลกเปลี่ยนโทเค็นกับเซิร์ฟเวอร์กรมการปกครองได้ กรุณาตรวจสอบ Client ID / Client Secret / Redirect URI",
+        server_error: "เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์ ThaID กรมการปกครอง",
       };
       const msg = errorMessages[errCode || ""] || errDetail || "ไม่สามารถเข้าสู่ระบบด้วย ThaiD ได้";
       setErrorMsg(msg);
@@ -380,18 +380,40 @@ export default function LoginPage() {
     }
   };
 
-  const handleThaiDLogin = () => {
+  const handleThaiDLogin = async () => {
     if (isLoading || lockoutTimer > 0) return;
-    if (thaidStatus && !thaidStatus.configured) {
-      swalWarning(
-        "ยังไม่ได้ตั้งค่าคีย์ ThaiD OIDC",
-        `กรุณาเพิ่มตัวแปรสภาพแวดล้อม ${thaidStatus.missingKeys.join(", ")} ในระบบ (Cloudflare Pages / .env) และลงทะเบียน Redirect URI: ${thaidStatus.redirectUri}`
-      );
-      return;
-    }
+    setErrorMsg("");
     setIsLoading(true);
-    const loginUrl = `/api/auth/guest?thaid=login&role=${encodeURIComponent(guestRole)}`;
-    window.location.href = loginUrl;
+
+    try {
+      const res = await fetch("/api/auth/guest?thaid=status");
+      const latest = res.ok
+        ? ((await res.json()) as { configured: boolean; missingKeys: string[]; redirectUri: string })
+        : thaidStatus;
+      if (latest) setThaidStatus(latest);
+
+      if (latest && !latest.configured) {
+        setIsLoading(false);
+        swalWarning(
+          "รอเปิดใช้งานระบบ ThaID ของโรงเรียน",
+          "ผู้ดูแลระบบสามารถนำ Client ID และ Client Secret จากกรมการปกครองมากรอกเปิดใช้งานได้ทันทีที่หน้าจัดการหลังบ้าน (/admin > บุคคลทั่วไป)"
+        );
+        return;
+      }
+    } catch {
+      // Proceed to server redirect which validates configuration as well
+    }
+
+    window.location.href = `/api/auth/guest?thaid=login&role=${encodeURIComponent(guestRole)}`;
+  };
+
+  const handleSelectProvider = (providerId: string) => {
+    setSelectedProvider(providerId);
+    setErrorMsg("");
+    if (providerId === "ThaiD") {
+      // Auto-launch DOPA ThaID QR / App verification immediately on click
+      void handleThaiDLogin();
+    }
   };
 
   const currentProviderConfig = PROVIDERS.find(p => p.id === selectedProvider) || PROVIDERS[0];
@@ -654,7 +676,7 @@ export default function LoginPage() {
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setSelectedProvider(item.id)}
+                      onClick={() => handleSelectProvider(item.id)}
                       className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer text-center ${
                         isSelected 
                           ? `${item.activeColor} ring-2 ring-blue-500/30 shadow-sm font-bold scale-[1.02]` 
@@ -673,38 +695,23 @@ export default function LoginPage() {
 
             {selectedProvider === "ThaiD" ? (
               <div className="space-y-4">
-                {/* ThaiD Info Banner */}
-                <div className="bg-indigo-50/80 border border-indigo-200/80 rounded-2xl p-3.5 flex items-start gap-2.5">
-                  <ShieldCheck className="w-4 h-4 text-[#0F2B6B] flex-shrink-0 mt-0.5" />
-                  <p className="text-xs text-indigo-950 leading-relaxed">
-                    เข้าสู่ระบบผ่าน <span className="font-bold text-[#0F2B6B]">ThaiD (กรมการปกครอง)</span> — ระบบจะนำท่านไปยืนยันตัวตนผ่านแอปพลิเคชัน ThaiD อย่างปลอดภัย และดึงชื่อ-นามสกุลจริงให้อัตโนมัติโดยไม่ต้องกรอกอีเมล
-                  </p>
-                </div>
-
-                {/* Missing Credentials Warning */}
-                {thaidStatus && !thaidStatus.configured && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 space-y-1.5">
-                    <div className="flex items-center gap-1.5 font-bold text-amber-800">
-                      <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                      <span>ยังไม่ได้ตั้งค่าคีย์เชื่อมต่อ ThaiD (ENV)</span>
-                    </div>
-                    <p className="leading-relaxed text-amber-800/90">
-                      ผู้ดูแลระบบต้องเพิ่มตัวแปร{" "}
-                      <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[11px]">
-                        {thaidStatus.missingKeys.join(", ")}
-                      </code>{" "}
-                      และตั้งค่า Callback URL:{" "}
-                      <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-[11px] break-all">
-                        {thaidStatus.redirectUri}
-                      </code>
+                {/* ThaiD Automatic Verification Card */}
+                <div className="bg-indigo-50/80 border border-indigo-200/80 rounded-2xl p-4 flex items-start gap-3">
+                  <ShieldCheck className="w-5 h-5 text-[#0F2B6B] flex-shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="text-xs font-bold text-[#0F2B6B]">
+                      ยืนยันตัวตนด้วยตนเองผ่านแอป ThaID (กรมการปกครอง)
+                    </p>
+                    <p className="text-xs text-indigo-950/90 leading-relaxed">
+                      ระบบจะส่งท่านไปยังหน้าสแกน QR Code ของกรมการปกครอง (<span className="font-mono">imauth.bora.dopa.go.th</span>) โดยอัตโนมัติ เพื่อให้เจ้าของบัตรเปิดแอป ThaID ยืนยันตัวตนด้วยตนเอง และเข้าสู่ระบบทันทีโดยไม่ต้องกรอกฟอร์ม
                     </p>
                   </div>
-                )}
+                </div>
 
                 {/* Role Selector */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-gray-700" htmlFor="thaidRole">
-                    สถานะผู้เข้าใช้งาน <span className="text-red-500">*</span>
+                    สถานะผู้เข้าใช้งาน
                   </label>
                   <select
                     id="thaidRole"
@@ -729,14 +736,14 @@ export default function LoginPage() {
                   {isLoading ? (
                     <div className="flex items-center gap-2">
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      <span>กำลังเชื่อมต่อ ThaiD...</span>
+                      <span>กำลังพาท่านไปหน้าสแกน QR แอป ThaID...</span>
                     </div>
                   ) : (
                     <div className="flex items-center gap-2.5">
                       <span className="px-1.5 py-0.5 rounded bg-white text-[#0F2B6B] font-black text-[11px] tracking-tight">
-                        ThaiD
+                        ThaID
                       </span>
-                      <span>เข้าสู่ระบบด้วย ThaiD</span>
+                      <span>สแกน QR / ยืนยันตัวตนผ่านแอป ThaID</span>
                     </div>
                   )}
                 </Button>

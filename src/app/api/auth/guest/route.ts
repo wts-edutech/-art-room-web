@@ -10,6 +10,7 @@ import { eq, desc } from 'drizzle-orm';
 import {
   getThaiDConfig,
   getThaiDEndpoints,
+  saveThaiDSettings,
   encodeBasicAuth,
   decodeJwtPayload,
   sha256ShortHex,
@@ -28,7 +29,7 @@ async function handleThaiDGet(request: Request, action: string): Promise<Respons
   const origin = url.origin;
 
   if (action === 'status') {
-    const config = getThaiDConfig(origin);
+    const config = await getThaiDConfig(origin);
     return NextResponse.json({
       configured: config.configured,
       missingKeys: config.missingKeys,
@@ -36,14 +37,31 @@ async function handleThaiDGet(request: Request, action: string): Promise<Respons
     });
   }
 
+  if (action === 'admin-config') {
+    if (!(await checkIsAdmin())) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const config = await getThaiDConfig(origin);
+    return NextResponse.json({
+      configured: config.configured,
+      clientId: config.clientId,
+      hasClientSecret: Boolean(config.clientSecret),
+      hasApiKey: Boolean(config.apiKey),
+      scope: config.scope,
+      baseUrl: config.baseUrl,
+      redirectUri: config.redirectUri,
+      source: config.source,
+    });
+  }
+
   if (action === 'login') {
     const role = (url.searchParams.get('role') || 'ประชาชนทั่วไป / ศิลปิน').trim().slice(0, 60);
-    const config = getThaiDConfig(origin);
+    const config = await getThaiDConfig(origin);
     if (!config.configured) {
       return redirectWithThaiDError(origin, 'not_configured');
     }
 
-    const endpoints = await getThaiDEndpoints();
+    const endpoints = await getThaiDEndpoints(config.baseUrl);
     const state = crypto.randomUUID();
     const cookieStore = await cookies();
     cookieStore.set('thaid_oauth_state', JSON.stringify({ state, role }), {
@@ -98,13 +116,13 @@ async function handleThaiDGet(request: Request, action: string): Promise<Respons
     return redirectWithThaiDError(origin, 'state_mismatch');
   }
 
-  const config = getThaiDConfig(origin);
+  const config = await getThaiDConfig(origin);
   if (!config.configured) {
     return redirectWithThaiDError(origin, 'not_configured');
   }
 
   try {
-    const endpoints = await getThaiDEndpoints();
+    const endpoints = await getThaiDEndpoints(config.baseUrl);
     const tokenHeaders: Record<string, string> = {
       'Content-Type': 'application/x-www-form-urlencoded',
       Authorization: `Basic ${encodeBasicAuth(config.clientId, config.clientSecret)}`,
@@ -356,6 +374,49 @@ export async function POST(request: Request) {
   } catch (error: any) {
     console.error('Guest login error:', error);
     return NextResponse.json({ error: error?.message || 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ' }, { status: 500 });
+  }
+}
+
+export async function PUT(request: Request) {
+  try {
+    if (!(await checkIsAdmin())) {
+      return NextResponse.json(
+        { error: 'Unauthorized — สำหรับผู้ดูแลระบบเท่านั้น' },
+        { status: 401 }
+      );
+    }
+
+    const body = (await request.json().catch(() => ({}))) as {
+      clientId?: string;
+      clientSecret?: string;
+      apiKey?: string;
+      scope?: string;
+      baseUrl?: string;
+    };
+
+    await saveThaiDSettings({
+      clientId: body.clientId,
+      clientSecret: body.clientSecret,
+      apiKey: body.apiKey,
+      scope: body.scope,
+      baseUrl: body.baseUrl,
+    });
+
+    const { origin } = new URL(request.url);
+    const updated = await getThaiDConfig(origin);
+
+    return NextResponse.json({
+      success: true,
+      configured: updated.configured,
+      redirectUri: updated.redirectUri,
+      message: 'บันทึกการตั้งค่าระบบ ThaID เรียบร้อยแล้ว',
+    });
+  } catch (error) {
+    console.error('PUT /api/auth/guest error:', error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'ไม่สามารถบันทึกการตั้งค่าได้' },
+      { status: 500 }
+    );
   }
 }
 
