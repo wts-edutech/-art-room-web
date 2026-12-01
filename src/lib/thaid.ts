@@ -275,3 +275,21 @@ export async function sha256ShortHex(input: string, length: number = 12): Promis
   }
   return hex.slice(0, length);
 }
+
+/**
+ * Validates a 13-digit Thai National ID using DOPA's official Mod-11 checksum.
+ */
+export function validateThaiCitizenId(raw: string): boolean {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length !== 13) return false;
+  if (/^(\d)\1{12}$/.test(digits)) return false;
+  if (digits[0] === '0' || digits[0] === '9') return false;
+
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    sum += Number(digits[i]) * (13 - i);
+  }
+  const checkDigit = (11 - (sum % 11)) % 10;
+  return checkDigit === Number(digits[12]);
+}
+

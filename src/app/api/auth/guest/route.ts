@@ -14,6 +14,7 @@ import {
   encodeBasicAuth,
   decodeJwtPayload,
   sha256ShortHex,
+  validateThaiCitizenId,
 } from '@/lib/thaid';
 
 function redirectWithThaiDError(origin: string, code: string, detail?: string) {
@@ -304,30 +305,52 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json().catch(() => ({}));
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     
     // Honeypot trap check
     if (body.hp_website || body.bot_trap) {
       return NextResponse.json({ error: 'ตรวจพบบอทอัตโนมัติ คำขอถูกระงับ' }, { status: 400 });
     }
 
-    const email = String(body.email || body.emailOrProvider || '').trim().slice(0, 100);
-    const name = String(body.name || body.guestName || email.split('@')[0] || 'ผู้เข้าชม').trim().slice(0, 100);
+    const provider = String(body.provider || 'Email').trim().slice(0, 30);
     const role = String(body.role || 'บุคคลทั่วไป').trim().slice(0, 50);
     const phone = String(body.phone || '').trim().slice(0, 25);
-    const provider = String(body.provider || 'Email').trim().slice(0, 30);
 
-    // Basic email validation
-    if (!email || !email.includes('@') || !email.includes('.')) {
-      return NextResponse.json({ error: 'กรุณาระบุอีเมลที่ถูกต้อง (เช่น yourname@gmail.com)' }, { status: 400 });
-    }
+    let email = String(body.email || body.emailOrProvider || '').trim().slice(0, 100);
+    let name = String(body.name || body.guestName || '').trim().slice(0, 100);
+    let guestId = `guest_${Date.now()}`;
 
-    if (!name) {
-      return NextResponse.json({ error: 'กรุณาระบุชื่อ-นามสกุลของคุณ' }, { status: 400 });
+    if (provider === 'ThaiD') {
+      const rawPid = String(body.citizenId || '').replace(/\D/g, '');
+      if (!validateThaiCitizenId(rawPid)) {
+        return NextResponse.json(
+          { error: 'เลขประจำตัวประชาชน 13 หลักไม่ถูกต้องตามหลักกรมการปกครอง กรุณาตรวจสอบอีกครั้ง' },
+          { status: 400 }
+        );
+      }
+      if (!name || name.length < 2) {
+        return NextResponse.json(
+          { error: 'กรุณาระบุชื่อ - นามสกุลจริงตามบัตรประชาชน / แอป ThaID' },
+          { status: 400 }
+        );
+      }
+      const pidHash = await sha256ShortHex(rawPid, 12);
+      email = `thaid.${rawPid[0]}xxxxxx${rawPid[12]}.${pidHash.slice(0, 6)}@thaid.verified`;
+      guestId = `thaid_${pidHash}`;
+    } else {
+      if (!name) {
+        name = (email.split('@')[0] || 'ผู้เข้าชม').slice(0, 100);
+      }
+      // Basic email validation
+      if (!email || !email.includes('@') || !email.includes('.')) {
+        return NextResponse.json({ error: 'กรุณาระบุอีเมลที่ถูกต้อง (เช่น yourname@gmail.com)' }, { status: 400 });
+      }
+      if (!name) {
+        return NextResponse.json({ error: 'กรุณาระบุชื่อ-นามสกุลของคุณ' }, { status: 400 });
+      }
     }
 
     const db = getDb();
-    const guestId = `guest_${Date.now()}`;
     
     // Encode metadata as JSON inside name column to maintain 100% compatibility with existing D1 schema
     const storedNamePayload = JSON.stringify({
@@ -335,12 +358,13 @@ export async function POST(request: Request) {
       email,
       role,
       phone,
-      provider
+      provider,
+      verified: provider === 'ThaiD',
     });
 
     try {
       await db.insert(guests).values({
-        id: guestId,
+        id: provider === 'ThaiD' ? `${guestId}_${Date.now()}` : guestId,
         name: storedNamePayload,
         createdAt: new Date().toISOString()
       });

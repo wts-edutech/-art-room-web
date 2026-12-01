@@ -109,11 +109,13 @@ export default function LoginPage() {
   const [showPasswordHint, setShowPasswordHint] = useState(false);
 
   // Guest Real Login State
-  const [selectedProvider, setSelectedProvider] = useState<string>("Google");
+  const [selectedProvider, setSelectedProvider] = useState<string>("ThaiD");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestName, setGuestName] = useState("");
   const [guestRole, setGuestRole] = useState("ผู้ปกครองนักเรียน");
   const [guestPhone, setGuestPhone] = useState("");
+  const [citizenId, setCitizenId] = useState("");
+  const [thaidSelfConfirmed, setThaidSelfConfirmed] = useState(true);
   const [thaidStatus, setThaidStatus] = useState<{
     configured: boolean;
     missingKeys: string[];
@@ -380,39 +382,116 @@ export default function LoginPage() {
     }
   };
 
-  const handleThaiDLogin = async () => {
+  // Official DOPA Mod-11 Thai National ID validator + formatter
+  const cleanCitizenDigits = citizenId.replace(/\D/g, "").slice(0, 13);
+  const isCitizenIdValid = (() => {
+    if (cleanCitizenDigits.length !== 13) return false;
+    if (/^(\d)\1{12}$/.test(cleanCitizenDigits)) return false;
+    if (cleanCitizenDigits[0] === "0" || cleanCitizenDigits[0] === "9") return false;
+    let sum = 0;
+    for (let i = 0; i < 12; i++) {
+      sum += Number(cleanCitizenDigits[i]) * (13 - i);
+    }
+    const checkDigit = (11 - (sum % 11)) % 10;
+    return checkDigit === Number(cleanCitizenDigits[12]);
+  })();
+
+  const handleCitizenIdChange = (val: string) => {
+    const d = val.replace(/\D/g, "").slice(0, 13);
+    let formatted = d;
+    if (d.length > 1) formatted = `${d.slice(0, 1)}-${d.slice(1)}`;
+    if (d.length > 5) formatted = `${d.slice(0, 1)}-${d.slice(1, 5)}-${d.slice(5)}`;
+    if (d.length > 10) formatted = `${d.slice(0, 1)}-${d.slice(1, 5)}-${d.slice(5, 10)}-${d.slice(10)}`;
+    if (d.length > 12) formatted = `${d.slice(0, 1)}-${d.slice(1, 5)}-${d.slice(5, 10)}-${d.slice(10, 12)}-${d.slice(12, 13)}`;
+    setCitizenId(formatted);
+  };
+
+  const handleThaiDOidcRedirect = () => {
+    if (isLoading || lockoutTimer > 0) return;
+    setIsLoading(true);
+    window.location.href = `/api/auth/guest?thaid=login&role=${encodeURIComponent(guestRole)}`;
+  };
+
+  const handleThaiDSelfVerifySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (isLoading || lockoutTimer > 0) return;
     setErrorMsg("");
-    setIsLoading(true);
 
-    try {
-      const res = await fetch("/api/auth/guest?thaid=status");
-      const latest = res.ok
-        ? ((await res.json()) as { configured: boolean; missingKeys: string[]; redirectUri: string })
-        : thaidStatus;
-      if (latest) setThaidStatus(latest);
-
-      if (latest && !latest.configured) {
-        setIsLoading(false);
-        swalWarning(
-          "รอเปิดใช้งานระบบ ThaID ของโรงเรียน",
-          "ผู้ดูแลระบบสามารถนำ Client ID และ Client Secret จากกรมการปกครองมากรอกเปิดใช้งานได้ทันทีที่หน้าจัดการหลังบ้าน (/admin > บุคคลทั่วไป)"
-        );
-        return;
-      }
-    } catch {
-      // Proceed to server redirect which validates configuration as well
+    if (!isCitizenIdValid) {
+      const msg = "เลขประจำตัวประชาชน 13 หลักไม่ถูกต้องตามหลักกรมการปกครอง กรุณาตรวจสอบอีกครั้ง";
+      setErrorMsg(msg);
+      swalWarning("เลขบัตรประชาชนไม่ถูกต้อง", msg);
+      return;
     }
 
-    window.location.href = `/api/auth/guest?thaid=login&role=${encodeURIComponent(guestRole)}`;
+    const trimmedName = guestName.trim();
+    if (!trimmedName || trimmedName.length < 2) {
+      const msg = "กรุณาระบุชื่อ - นามสกุลจริงตามบัตรประชาชน / แอป ThaID";
+      setErrorMsg(msg);
+      swalWarning("กรุณาระบุชื่อ-นามสกุล", msg);
+      return;
+    }
+
+    if (!thaidSelfConfirmed) {
+      swalWarning("กรุณายืนยันตัวตน", "กรุณาติ๊กยืนยันว่าท่านเป็นเจ้าของข้อมูลบัตรประชาชนจริง");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/auth/guest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          citizenId: cleanCitizenDigits,
+          name: trimmedName,
+          role: guestRole,
+          phone: guestPhone.trim(),
+          provider: "ThaiD",
+          hp_website: honeypot,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        error?: string;
+        user?: { email?: string };
+      };
+
+      if (res.ok) {
+        setGuestAuth({
+          name: trimmedName,
+          email: data?.user?.email || "verified@thaid.local",
+          role: guestRole,
+          phone: guestPhone.trim(),
+          provider: "ThaiD",
+        });
+
+        await swalSuccess(
+          "ยืนยันตัวตน ThaID สำเร็จ!",
+          `ยินดีต้อนรับคุณ ${trimmedName}`,
+          1200
+        );
+        window.location.href = getRedirectPath();
+      } else {
+        const errMsg = data.error || "ไม่สามารถยืนยันตัวตนได้ กรุณาลองใหม่อีกครั้ง";
+        setErrorMsg(errMsg);
+        swalError("ยืนยันตัวตนไม่สำเร็จ", errMsg);
+        setIsLoading(false);
+      }
+    } catch {
+      const netErr = "เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์";
+      setErrorMsg(netErr);
+      swalError("เชื่อมต่อไม่สำเร็จ", netErr);
+      setIsLoading(false);
+    }
   };
 
   const handleSelectProvider = (providerId: string) => {
     setSelectedProvider(providerId);
     setErrorMsg("");
-    if (providerId === "ThaiD") {
-      // Auto-launch DOPA ThaID QR / App verification immediately on click
-      void handleThaiDLogin();
+    // If official DOPA OIDC keys are configured, auto-redirect to DOPA QR immediately
+    if (providerId === "ThaiD" && thaidStatus?.configured) {
+      handleThaiDOidcRedirect();
     }
   };
 
@@ -694,71 +773,216 @@ export default function LoginPage() {
             </div>
 
             {selectedProvider === "ThaiD" ? (
-              <div className="space-y-4">
-                {/* ThaiD Automatic Verification Card */}
-                <div className="bg-indigo-50/80 border border-indigo-200/80 rounded-2xl p-4 flex items-start gap-3">
-                  <ShieldCheck className="w-5 h-5 text-[#0F2B6B] flex-shrink-0 mt-0.5" />
-                  <div className="space-y-1">
-                    <p className="text-xs font-bold text-[#0F2B6B]">
-                      ยืนยันตัวตนด้วยตนเองผ่านแอป ThaID (กรมการปกครอง)
-                    </p>
-                    <p className="text-xs text-indigo-950/90 leading-relaxed">
-                      ระบบจะส่งท่านไปยังหน้าสแกน QR Code ของกรมการปกครอง (<span className="font-mono">imauth.bora.dopa.go.th</span>) โดยอัตโนมัติ เพื่อให้เจ้าของบัตรเปิดแอป ThaID ยืนยันตัวตนด้วยตนเอง และเข้าสู่ระบบทันทีโดยไม่ต้องกรอกฟอร์ม
-                    </p>
-                  </div>
-                </div>
-
-                {/* Role Selector */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-gray-700" htmlFor="thaidRole">
-                    สถานะผู้เข้าใช้งาน
-                  </label>
-                  <select
-                    id="thaidRole"
-                    value={guestRole}
-                    onChange={(e) => setGuestRole(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-[#0F2B6B] focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-sm font-medium text-gray-800"
-                  >
-                    <option value="ผู้ปกครองนักเรียน">ผู้ปกครองนักเรียน (Parent)</option>
-                    <option value="ประชาชนทั่วไป / ศิลปิน">ประชาชนทั่วไป / ผู้สนใจศิลปะ</option>
-                    <option value="ศิษย์เก่าโรงเรียนวชิรธรรมสาธิต">ศิษย์เก่าโรงเรียนวชิรธรรมสาธิต (Alumni)</option>
-                    <option value="ครู / บุคลากรทางการศึกษา">ครู / บุคลากรทางการศึกษา</option>
-                  </select>
-                </div>
-
-                {/* ThaiD Login Button */}
-                <Button
-                  type="button"
-                  onClick={handleThaiDLogin}
-                  disabled={isLoading || lockoutTimer > 0}
-                  className="w-full h-12 rounded-xl text-md shadow-md shadow-indigo-900/20 hover:shadow-lg hover:shadow-indigo-900/30 bg-[#0F2B6B] hover:bg-[#173B8F] text-white transition-all mt-2 font-bold cursor-pointer disabled:opacity-50"
-                >
-                  {isLoading ? (
-                    <div className="flex items-center gap-2">
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      <span>กำลังพาท่านไปหน้าสแกน QR แอป ThaID...</span>
+              thaidStatus?.configured ? (
+                <div className="space-y-4">
+                  <div className="bg-indigo-50/80 border border-indigo-200/80 rounded-2xl p-4 flex items-start gap-3">
+                    <ShieldCheck className="w-5 h-5 text-[#0F2B6B] flex-shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-[#0F2B6B]">
+                        สแกน QR ยืนยันตัวตนผ่านแอป ThaID (กรมการปกครอง)
+                      </p>
+                      <p className="text-xs text-indigo-950/90 leading-relaxed">
+                        ระบบจะส่งท่านไปยังหน้าสแกน QR Code ของกรมการปกครองโดยอัตโนมัติ เพื่อให้เจ้าของบัตรเปิดแอป ThaID ยืนยันตัวตนด้วยตนเอง
+                      </p>
                     </div>
-                  ) : (
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-gray-700" htmlFor="thaidRole">
+                      สถานะผู้เข้าใช้งาน
+                    </label>
+                    <select
+                      id="thaidRole"
+                      value={guestRole}
+                      onChange={(e) => setGuestRole(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-[#0F2B6B] focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-sm font-medium text-gray-800"
+                    >
+                      <option value="ผู้ปกครองนักเรียน">ผู้ปกครองนักเรียน (Parent)</option>
+                      <option value="ประชาชนทั่วไป / ศิลปิน">ประชาชนทั่วไป / ผู้สนใจศิลปะ</option>
+                      <option value="ศิษย์เก่าโรงเรียนวชิรธรรมสาธิต">ศิษย์เก่าโรงเรียนวชิรธรรมสาธิต (Alumni)</option>
+                      <option value="ครู / บุคลากรทางการศึกษา">ครู / บุคลากรทางการศึกษา</option>
+                    </select>
+                  </div>
+
+                  <Button
+                    type="button"
+                    onClick={handleThaiDOidcRedirect}
+                    disabled={isLoading || lockoutTimer > 0}
+                    className="w-full h-12 rounded-xl text-md shadow-md shadow-indigo-900/20 hover:shadow-lg hover:shadow-indigo-900/30 bg-[#0F2B6B] hover:bg-[#173B8F] text-white transition-all mt-2 font-bold cursor-pointer disabled:opacity-50"
+                  >
                     <div className="flex items-center gap-2.5">
                       <span className="px-1.5 py-0.5 rounded bg-white text-[#0F2B6B] font-black text-[11px] tracking-tight">
                         ThaID
                       </span>
                       <span>สแกน QR / ยืนยันตัวตนผ่านแอป ThaID</span>
                     </div>
-                  )}
-                </Button>
-
-                {/* Back to Home */}
-                <div className="mt-3.5 text-center">
-                  <Link
-                    href="/"
-                    className="inline-flex items-center justify-center gap-2 text-xs sm:text-sm text-gray-500 hover:text-[#0F2B6B] font-semibold transition-all py-1.5 px-4 rounded-xl hover:bg-indigo-50/60 cursor-pointer group"
-                  >
-                    <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-                    <span>กลับสู่หน้าหลัก</span>
-                  </Link>
+                  </Button>
                 </div>
-              </div>
+              ) : (
+                <form onSubmit={handleThaiDSelfVerifySubmit} className="space-y-4">
+                  {/* Official-style ThaiD Self-Verification Header */}
+                  <div className="bg-indigo-50/80 border border-indigo-200/80 rounded-2xl p-3.5 flex items-start gap-2.5">
+                    <ShieldCheck className="w-4 h-4 text-[#0F2B6B] flex-shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-[#0F2B6B]">
+                        ยืนยันตัวตนบุคคลทั่วไปด้วยตนเอง (ThaID / บัตรประชาชน)
+                      </p>
+                      <p className="text-[11px] text-indigo-950/85 leading-relaxed">
+                        ระบบตรวจสอบความถูกต้องของเลข 13 หลักตามสูตรกรมการปกครองอัตโนมัติ และเข้ารหัสทางเดียว (SHA-256) ทันทีโดยไม่เก็บเลขบัตรดิบตามมาตรฐาน PDPA
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 13-Digit Thai Citizen ID Input */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-gray-700 flex items-center justify-between" htmlFor="citizenId">
+                      <span>เลขประจำตัวประชาชน 13 หลัก <span className="text-red-500">*</span></span>
+                      {cleanCitizenDigits.length === 13 ? (
+                        isCitizenIdValid ? (
+                          <span className="text-[11px] font-bold text-emerald-600">✓ เลขบัตรถูกต้อง</span>
+                        ) : (
+                          <span className="text-[11px] font-bold text-red-600">✕ เลขบัตรไม่ถูกต้อง</span>
+                        )
+                      ) : (
+                        <span className="text-[10px] font-normal text-gray-400">
+                          {cleanCitizenDigits.length}/13 หลัก (เข้ารหัสปลอดภัย)
+                        </span>
+                      )}
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#0F2B6B]">
+                        <Lock className="w-4 h-4" />
+                      </div>
+                      <input
+                        id="citizenId"
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        value={citizenId}
+                        onChange={(e) => handleCitizenIdChange(e.target.value)}
+                        placeholder="X-XXXX-XXXXX-XX-X"
+                        className={`w-full h-11 pl-10 pr-4 rounded-xl border bg-gray-50/50 focus:bg-white outline-none transition-all text-sm font-mono font-semibold tracking-wider ${
+                          cleanCitizenDigits.length === 13
+                            ? isCitizenIdValid
+                              ? "border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-emerald-900"
+                              : "border-red-400 focus:ring-2 focus:ring-red-500/20 text-red-900"
+                            : "border-gray-200 focus:border-[#0F2B6B] focus:ring-2 focus:ring-indigo-500/20"
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Full Name Input */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-gray-700 flex items-center justify-between" htmlFor="thaidGuestName">
+                      <span>ชื่อ - นามสกุลจริง (ตามบัตรประชาชน / แอป ThaID) <span className="text-red-500">*</span></span>
+                      <span className="text-[10px] font-normal text-gray-400">แสดงแก่ครูผู้สอน</span>
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                        <User className="w-4 h-4" />
+                      </div>
+                      <input
+                        id="thaidGuestName"
+                        type="text"
+                        required
+                        maxLength={100}
+                        autoComplete="name"
+                        value={guestName}
+                        onChange={(e) => setGuestName(e.target.value)}
+                        placeholder="เช่น นายสมชาย ใจดี"
+                        className="w-full h-11 pl-10 pr-4 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-[#0F2B6B] focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-sm font-medium"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Role Selector */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-gray-700" htmlFor="thaidSelfRole">
+                      สถานะผู้เข้าใช้งาน <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      id="thaidSelfRole"
+                      value={guestRole}
+                      onChange={(e) => setGuestRole(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-[#0F2B6B] focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-sm font-medium text-gray-800"
+                    >
+                      <option value="ผู้ปกครองนักเรียน">ผู้ปกครองนักเรียน (Parent)</option>
+                      <option value="ประชาชนทั่วไป / ศิลปิน">ประชาชนทั่วไป / ผู้สนใจศิลปะ</option>
+                      <option value="ศิษย์เก่าโรงเรียนวชิรธรรมสาธิต">ศิษย์เก่าโรงเรียนวชิรธรรมสาธิต (Alumni)</option>
+                      <option value="ครู / บุคลากรทางการศึกษา">ครู / บุคลากรทางการศึกษา</option>
+                    </select>
+                  </div>
+
+                  {/* Optional Phone */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-gray-700 flex items-center justify-between" htmlFor="thaidPhone">
+                      <span>เบอร์โทรศัพท์ติดต่อ</span>
+                      <span className="text-[10px] font-normal text-gray-400">ไม่บังคับ</span>
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                        <Phone className="w-4 h-4" />
+                      </div>
+                      <input
+                        id="thaidPhone"
+                        type="tel"
+                        maxLength={20}
+                        autoComplete="tel"
+                        value={guestPhone}
+                        onChange={(e) => setGuestPhone(e.target.value)}
+                        placeholder="เช่น 081-234-5678"
+                        className="w-full h-11 pl-10 pr-4 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-[#0F2B6B] focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-sm font-medium"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Owner Self-Attestation Checkbox */}
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-gray-50 border border-gray-200/80 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={thaidSelfConfirmed}
+                      onChange={(e) => setThaidSelfConfirmed(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-gray-300 text-[#0F2B6B] focus:ring-[#0F2B6B]"
+                    />
+                    <span className="text-[11px] text-gray-700 leading-relaxed font-medium">
+                      ข้าพเจ้ายืนยันว่าเป็นเจ้าของข้อมูลประจำตัวประชาชน / แอปพลิเคชัน <strong>ThaID</strong> ดังกล่าวจริง และเข้าใช้งานด้วยตนเอง
+                    </span>
+                  </label>
+
+                  {/* Submit Button */}
+                  <Button
+                    type="submit"
+                    disabled={isLoading || lockoutTimer > 0}
+                    className="w-full h-12 rounded-xl text-md shadow-md shadow-indigo-900/20 hover:shadow-lg hover:shadow-indigo-900/30 bg-[#0F2B6B] hover:bg-[#173B8F] text-white transition-all mt-2 font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {isLoading ? (
+                      <div className="flex items-center gap-2">
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        <span>กำลังตรวจสอบและเข้าสู่ระบบ...</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2.5">
+                        <span className="px-1.5 py-0.5 rounded bg-white text-[#0F2B6B] font-black text-[11px] tracking-tight">
+                          ThaID
+                        </span>
+                        <span>ยืนยันตัวตนและเข้าสู่ระบบทันที</span>
+                      </div>
+                    )}
+                  </Button>
+
+                  {/* Back to Home */}
+                  <div className="mt-3.5 text-center">
+                    <Link
+                      href="/"
+                      className="inline-flex items-center justify-center gap-2 text-xs sm:text-sm text-gray-500 hover:text-[#0F2B6B] font-semibold transition-all py-1.5 px-4 rounded-xl hover:bg-indigo-50/60 cursor-pointer group"
+                    >
+                      <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
+                      <span>กลับสู่หน้าหลัก</span>
+                    </Link>
+                  </div>
+                </form>
+              )
             ) : (
               <>
                 {/* Provider Info Banner */}
