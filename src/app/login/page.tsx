@@ -140,7 +140,7 @@ export default function LoginPage() {
     }
 
     // Fetch ThaiD OIDC configuration status
-    fetch("/api/auth/thaid/status")
+    fetch("/api/auth/guest?thaid=status")
       .then((r) =>
         r.ok
           ? (r.json() as Promise<{
@@ -385,12 +385,12 @@ export default function LoginPage() {
     if (thaidStatus && !thaidStatus.configured) {
       swalWarning(
         "ยังไม่ได้ตั้งค่าคีย์ ThaiD OIDC",
-        `กรุณาเพิ่มตัวแปรสภาพแวดล้อม ${thaidStatus.missingKeys.join(", ")} ในระบบ (.env / Vercel) และลงทะเบียน Redirect URI: ${thaidStatus.redirectUri}`
+        `กรุณาเพิ่มตัวแปรสภาพแวดล้อม ${thaidStatus.missingKeys.join(", ")} ในระบบ (Cloudflare Pages / .env) และลงทะเบียน Redirect URI: ${thaidStatus.redirectUri}`
       );
       return;
     }
     setIsLoading(true);
-    const loginUrl = `/api/auth/thaid/login?role=${encodeURIComponent(guestRole)}`;
+    const loginUrl = `/api/auth/guest?thaid=login&role=${encodeURIComponent(guestRole)}`;
     window.location.href = loginUrl;
   };
 

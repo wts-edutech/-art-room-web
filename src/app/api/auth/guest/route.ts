@@ -7,9 +7,219 @@ import { cookies } from 'next/headers';
 import { createSessionToken } from '@/lib/auth-utils';
 import { checkIsAdmin } from '@/lib/api-auth';
 import { eq, desc } from 'drizzle-orm';
+import {
+  getThaiDConfig,
+  getThaiDEndpoints,
+  encodeBasicAuth,
+  decodeJwtPayload,
+  sha256ShortHex,
+} from '@/lib/thaid';
 
-export async function GET() {
+function redirectWithThaiDError(origin: string, code: string, detail?: string) {
+  const errUrl = new URL('/login', origin);
+  errUrl.searchParams.set('tab', 'guest');
+  errUrl.searchParams.set('thaid_error', code);
+  if (detail) errUrl.searchParams.set('thaid_detail', detail.slice(0, 150));
+  return NextResponse.redirect(errUrl);
+}
+
+async function handleThaiDGet(request: Request, action: string): Promise<Response> {
+  const url = new URL(request.url);
+  const origin = url.origin;
+
+  if (action === 'status') {
+    const config = getThaiDConfig(origin);
+    return NextResponse.json({
+      configured: config.configured,
+      missingKeys: config.missingKeys,
+      redirectUri: config.redirectUri,
+    });
+  }
+
+  if (action === 'login') {
+    const role = (url.searchParams.get('role') || 'ประชาชนทั่วไป / ศิลปิน').trim().slice(0, 60);
+    const config = getThaiDConfig(origin);
+    if (!config.configured) {
+      return redirectWithThaiDError(origin, 'not_configured');
+    }
+
+    const endpoints = await getThaiDEndpoints();
+    const state = crypto.randomUUID();
+    const cookieStore = await cookies();
+    cookieStore.set('thaid_oauth_state', JSON.stringify({ state, role }), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 600,
+      path: '/',
+    });
+
+    const authUrl = new URL(endpoints.authorizationEndpoint);
+    authUrl.searchParams.set('response_type', 'code');
+    authUrl.searchParams.set('client_id', config.clientId);
+    authUrl.searchParams.set('redirect_uri', config.redirectUri);
+    authUrl.searchParams.set('scope', config.scope);
+    authUrl.searchParams.set('state', state);
+    return NextResponse.redirect(authUrl.toString());
+  }
+
+  // callback
+  const oauthError = url.searchParams.get('error');
+  if (oauthError) {
+    const desc = url.searchParams.get('error_description') || oauthError;
+    return redirectWithThaiDError(origin, 'oauth_denied', desc);
+  }
+
+  const code = url.searchParams.get('code');
+  const state = url.searchParams.get('state');
+  if (!code || !state) {
+    return redirectWithThaiDError(origin, 'missing_code');
+  }
+
+  const cookieStore = await cookies();
+  const stateCookieRaw = cookieStore.get('thaid_oauth_state')?.value;
+  cookieStore.set('thaid_oauth_state', '', { path: '/', maxAge: 0 });
+
+  if (!stateCookieRaw) {
+    return redirectWithThaiDError(origin, 'state_expired');
+  }
+
+  let savedState = '';
+  let savedRole = 'ประชาชนทั่วไป / ศิลปิน';
   try {
+    const parsed = JSON.parse(stateCookieRaw) as { state?: string; role?: string };
+    savedState = parsed.state || '';
+    if (parsed.role) savedRole = parsed.role;
+  } catch {
+    return redirectWithThaiDError(origin, 'invalid_state');
+  }
+
+  if (!savedState || savedState !== state) {
+    return redirectWithThaiDError(origin, 'state_mismatch');
+  }
+
+  const config = getThaiDConfig(origin);
+  if (!config.configured) {
+    return redirectWithThaiDError(origin, 'not_configured');
+  }
+
+  try {
+    const endpoints = await getThaiDEndpoints();
+    const tokenHeaders: Record<string, string> = {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Authorization: `Basic ${encodeBasicAuth(config.clientId, config.clientSecret)}`,
+    };
+    if (config.apiKey) tokenHeaders['x-api-key'] = config.apiKey;
+
+    const tokenBody = new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: config.redirectUri,
+    });
+
+    const tokenRes = await fetch(endpoints.tokenEndpoint, {
+      method: 'POST',
+      headers: tokenHeaders,
+      body: tokenBody.toString(),
+    });
+
+    if (!tokenRes.ok) {
+      const errText = await tokenRes.text().catch(() => '');
+      console.error('ThaiD token exchange failed:', tokenRes.status, errText);
+      return redirectWithThaiDError(origin, 'token_exchange_failed');
+    }
+
+    const tokenData = (await tokenRes.json()) as Record<string, unknown>;
+    let claims: Record<string, unknown> = { ...tokenData };
+
+    if (typeof tokenData.id_token === 'string') {
+      const idClaims = decodeJwtPayload(tokenData.id_token);
+      if (idClaims) claims = { ...claims, ...idClaims };
+    }
+
+    if (typeof tokenData.access_token === 'string' && endpoints.userinfoEndpoint) {
+      try {
+        const userinfoHeaders: Record<string, string> = {
+          Authorization: `Bearer ${tokenData.access_token}`,
+        };
+        if (config.apiKey) userinfoHeaders['x-api-key'] = config.apiKey;
+        const uiRes = await fetch(endpoints.userinfoEndpoint, { headers: userinfoHeaders });
+        if (uiRes.ok) {
+          const uiData = (await uiRes.json()) as Record<string, unknown>;
+          claims = { ...claims, ...uiData };
+        }
+      } catch (uiErr) {
+        console.warn('ThaiD userinfo fetch note:', uiErr);
+      }
+    }
+
+    const title = String(claims.title || '').trim();
+    const givenName = String(claims.given_name || claims.given_name_en || '').trim();
+    const familyName = String(claims.family_name || claims.family_name_en || '').trim();
+    const rawName = String(claims.name || claims.name_en || '').trim();
+    const fullName = (
+      rawName ||
+      `${title}${givenName} ${familyName}`.trim() ||
+      'ผู้ใช้งาน ThaiD'
+    ).slice(0, 100);
+
+    const rawPid = String(claims.pid || claims.sub || '').trim();
+    const pidHash = rawPid
+      ? await sha256ShortHex(rawPid, 12)
+      : await sha256ShortHex(`${fullName}_${Date.now()}`, 12);
+
+    const email = String(claims.email || `thaid.${pidHash}@thaid.verified`).trim().toLowerCase();
+    const guestId = `thaid_${pidHash}`;
+
+    const db = getDb();
+    const storedNamePayload = JSON.stringify({
+      name: fullName,
+      email,
+      role: savedRole,
+      phone: '',
+      provider: 'ThaiD',
+      verified: true,
+    });
+
+    try {
+      await db.insert(guests).values({
+        id: `${guestId}_${Date.now()}`,
+        name: storedNamePayload,
+        createdAt: new Date().toISOString(),
+      });
+    } catch (dbErr) {
+      console.warn('ThaiD guest insert DB note:', dbErr);
+    }
+
+    const sessionToken = await createSessionToken(guestId, fullName, 'guest', 24);
+    cookieStore.set('session_token', sessionToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24,
+      path: '/',
+    });
+
+    const successUrl = new URL('/login', origin);
+    successUrl.searchParams.set('tab', 'guest');
+    successUrl.searchParams.set('thaid_success', '1');
+    successUrl.searchParams.set('thaid_role', savedRole);
+    successUrl.searchParams.set('thaid_email', email);
+    return NextResponse.redirect(successUrl);
+  } catch (err) {
+    console.error('ThaiD callback error:', err);
+    return redirectWithThaiDError(origin, 'server_error');
+  }
+}
+
+export async function GET(request: Request) {
+  try {
+    const reqUrl = new URL(request.url);
+    const thaidAction = reqUrl.searchParams.get('thaid') || (reqUrl.searchParams.has('code') && reqUrl.searchParams.has('state') ? 'callback' : null);
+    if (thaidAction) {
+      return await handleThaiDGet(request, thaidAction);
+    }
+
     const db = getDb();
     const all = await db.select().from(guests).orderBy(desc(guests.createdAt));
     

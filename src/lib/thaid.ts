@@ -1,7 +1,9 @@
 /**
  * ThaiD (DOPA - กรมการปกครอง) OpenID Connect / OAuth 2.0 Helper
- * Edge Runtime compatible (no Node.js Buffer/crypto dependencies).
+ * Edge Runtime & Cloudflare Pages compatible (reads both Cloudflare env & process.env).
  */
+
+import { getRequestContext } from '@cloudflare/next-on-pages';
 
 export interface ThaiDConfig {
   configured: boolean;
@@ -27,16 +29,28 @@ const DEFAULT_ENDPOINTS: ThaiDEndpoints = {
 
 const DISCOVERY_URL = 'https://imauth.bora.dopa.go.th/.well-known/openid-configuration';
 
+function readEnv(key: string): string {
+  try {
+    const cfEnv = getRequestContext()?.env as unknown as Record<string, string | undefined> | undefined;
+    if (cfEnv && typeof cfEnv[key] === 'string' && cfEnv[key]!.trim()) {
+      return cfEnv[key]!.trim();
+    }
+  } catch {
+    // Fallback to process.env outside Cloudflare request context
+  }
+  return (process.env[key] || '').trim();
+}
+
 export function getThaiDConfig(origin: string): ThaiDConfig {
-  const clientId = (process.env.THAID_CLIENT_ID || '').trim();
-  const clientSecret = (process.env.THAID_CLIENT_SECRET || '').trim();
-  const apiKey = (process.env.THAID_API_KEY || '').trim();
-  const redirectUri = (
-    process.env.THAID_REDIRECT_URI || `${origin.replace(/\/+$/, '')}/api/auth/thaid/callback`
-  ).trim();
-  const scope = (
-    process.env.THAID_SCOPE || 'openid pid title given_name family_name name'
-  ).trim();
+  const clientId = readEnv('THAID_CLIENT_ID');
+  const clientSecret = readEnv('THAID_CLIENT_SECRET');
+  const apiKey = readEnv('THAID_API_KEY');
+  const redirectUri =
+    readEnv('THAID_REDIRECT_URI') ||
+    `${origin.replace(/\/+$/, '')}/api/auth/thaid/callback`;
+  const scope =
+    readEnv('THAID_SCOPE') ||
+    'openid pid title given_name family_name name';
 
   const missingKeys: string[] = [];
   if (!clientId) missingKeys.push('THAID_CLIENT_ID');
@@ -55,9 +69,9 @@ export function getThaiDConfig(origin: string): ThaiDConfig {
 }
 
 export async function getThaiDEndpoints(): Promise<ThaiDEndpoints> {
-  const envAuth = process.env.THAID_AUTH_URL?.trim();
-  const envToken = process.env.THAID_TOKEN_URL?.trim();
-  const envUserinfo = process.env.THAID_USERINFO_URL?.trim();
+  const envAuth = readEnv('THAID_AUTH_URL');
+  const envToken = readEnv('THAID_TOKEN_URL');
+  const envUserinfo = readEnv('THAID_USERINFO_URL');
 
   if (envAuth && envToken) {
     return {
@@ -95,9 +109,6 @@ export async function getThaiDEndpoints(): Promise<ThaiDEndpoints> {
   };
 }
 
-/**
- * Edge-safe Base64 encoding for HTTP Basic Auth header.
- */
 export function encodeBasicAuth(clientId: string, clientSecret: string): string {
   const raw = `${clientId}:${clientSecret}`;
   const bytes = new TextEncoder().encode(raw);
@@ -106,9 +117,6 @@ export function encodeBasicAuth(clientId: string, clientSecret: string): string 
   return btoa(binary);
 }
 
-/**
- * Edge-safe JWT payload decoder (for OIDC id_token claims).
- */
 export function decodeJwtPayload(jwt: string): Record<string, unknown> | null {
   try {
     const parts = jwt.split('.');
@@ -130,9 +138,6 @@ export function decodeJwtPayload(jwt: string): Record<string, unknown> | null {
   }
 }
 
-/**
- * Edge-safe SHA-256 hex digest (used to anonymize national ID / pid into a stable ID).
- */
 export async function sha256ShortHex(input: string, length: number = 12): Promise<string> {
   const data = new TextEncoder().encode(input);
   const hashBuf = await crypto.subtle.digest('SHA-256', data);

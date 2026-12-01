@@ -76,6 +76,10 @@ const nextConfig = {
   async rewrites() {
     return [
       {
+        source: '/api/auth/thaid/:action(status|login|callback)',
+        destination: '/api/auth/guest?thaid=:action',
+      },
+      {
         source: '/ideas/:id((?!new|detail).+)',
         destination: '/ideas/detail?id=:id',
       },
