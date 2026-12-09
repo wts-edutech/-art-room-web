@@ -1456,13 +1456,14 @@ export default function SubmitWorkModal({
         </form>
       </div>
 
-      {/* Guided A4 Camera Modal */}
+      {/* Guided A4 Camera Modal (auto-crops to A4 frame on capture) */}
       <GuidedCameraModal
         isOpen={isGuidedCameraOpen}
         onClose={() => setIsGuidedCameraOpen(false)}
-        onCapture={(capturedFile) => {
+        onCapture={async (capturedFile) => {
           setIsGuidedCameraOpen(false);
-          openCropperForNewUpload(capturedFile);
+          await processAndSetImage(capturedFile);
+          setAiSuccessMessage(`📷 ครอปใบงานตามกรอบ A4 อัตโนมัติแล้ว — กรุณากด "ยืนยันการส่งงาน" ด้านล่างเพื่อส่งครู`);
         }}
         onFallbackNativeCamera={() => cameraInputRef.current?.click()}
         slotLabel={activeSlot === 0 ? "ผลงานหลัก" : activeSlot === 1 ? "รายละเอียด" : "ขั้นตอน"}
