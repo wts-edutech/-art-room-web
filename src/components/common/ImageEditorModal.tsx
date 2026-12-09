@@ -16,6 +16,7 @@ import {
   Wand2,
   Maximize2,
   FileCheck2,
+  ScanLine,
 } from "lucide-react";
 
 export type AspectPreset =
@@ -53,7 +54,191 @@ interface CropRect {
   h: number; // 0..1
 }
 
+export interface Point2D {
+  x: number; // 0..1
+  y: number; // 0..1
+}
+
+export interface ImageQualityReport {
+  isLowRes: boolean;
+  isDark: boolean;
+  isBlurry: boolean;
+  avgBrightness: number;
+  sharpness: number;
+  warnings: string[];
+}
+
 type DragHandle = "move" | "nw" | "ne" | "sw" | "se" | "n" | "s" | "w" | "e";
+
+/**
+ * Analyze canvas brightness, resolution, and Laplacian edge sharpness.
+ */
+export function analyzeCanvasQuality(srcCanvas: HTMLCanvasElement): ImageQualityReport {
+  const warnings: string[] = [];
+  const minDim = Math.min(srcCanvas.width, srcCanvas.height);
+  const isLowRes = minDim < 420;
+  if (isLowRes) {
+    warnings.push("ความละเอียดภาพต่ำ อาจอ่านตัวหนังสือหรือลายเส้นไม่ชัด");
+  }
+
+  const sampleDim = 200;
+  const scale = Math.min(1, sampleDim / Math.max(srcCanvas.width, srcCanvas.height));
+  const w = Math.max(32, Math.round(srcCanvas.width * scale));
+  const h = Math.max(32, Math.round(srcCanvas.height * scale));
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) {
+    return { isLowRes, isDark: false, isBlurry: false, avgBrightness: 128, sharpness: 100, warnings };
+  }
+  ctx.drawImage(srcCanvas, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const lum = new Float32Array(w * h);
+  let sumLum = 0;
+  for (let i = 0; i < w * h; i++) {
+    const p = i * 4;
+    const l = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    lum[i] = l;
+    sumLum += l;
+  }
+  const avgBrightness = sumLum / (w * h);
+  const isDark = avgBrightness < 68;
+  if (isDark) {
+    warnings.push("ภาพค่อนข้างมืด แนะนำให้เปิดไฟเพิ่มหรือกดปุ่ม '✨ AI ปรับภาพสวย'");
+  }
+
+  let lapSum = 0;
+  let lapSqSum = 0;
+  let count = 0;
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const idx = y * w + x;
+      const lap = 4 * lum[idx] - lum[idx - 1] - lum[idx + 1] - lum[idx - w] - lum[idx + w];
+      lapSum += lap;
+      lapSqSum += lap * lap;
+      count++;
+    }
+  }
+  const meanLap = count > 0 ? lapSum / count : 0;
+  const sharpness = count > 0 ? lapSqSum / count - meanLap * meanLap : 100;
+  const isBlurry = sharpness < 24;
+  if (isBlurry) {
+    warnings.push("ภาพดูเบลอ/ไม่โฟกัส กรุณาถ่ายใหม่ให้นิ่งและชัดขึ้น");
+  }
+
+  return { isLowRes, isDark, isBlurry, avgBrightness, sharpness, warnings };
+}
+
+function solveHomography(
+  dstPts: [number, number][],
+  srcPts: [number, number][]
+): number[] {
+  const A: number[][] = [];
+  const b: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = dstPts[i];
+    const [u, v] = srcPts[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]);
+    b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]);
+    b.push(v);
+  }
+  const n = 8;
+  for (let col = 0; col < n; col++) {
+    let pivot = col;
+    for (let row = col + 1; row < n; row++) {
+      if (Math.abs(A[row][col]) > Math.abs(A[pivot][col])) pivot = row;
+    }
+    [A[col], A[pivot]] = [A[pivot], A[col]];
+    [b[col], b[pivot]] = [b[pivot], b[col]];
+    const div = A[col][col] || 1e-12;
+    for (let j = col; j < n; j++) A[col][j] /= div;
+    b[col] /= div;
+    for (let row = 0; row < n; row++) {
+      if (row === col) continue;
+      const factor = A[row][col];
+      for (let j = col; j < n; j++) A[row][j] -= factor * A[col][j];
+      b[row] -= factor * b[col];
+    }
+  }
+  return [b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], 1];
+}
+
+export function warpPerspectiveFromCorners(
+  srcCanvas: HTMLCanvasElement,
+  corners: [Point2D, Point2D, Point2D, Point2D],
+  maxOutDim = 1400
+): HTMLCanvasElement {
+  const sw = srcCanvas.width;
+  const sh = srcCanvas.height;
+  const sPts: [number, number][] = corners.map((c) => [c.x * sw, c.y * sh]);
+
+  const topW = Math.hypot(sPts[1][0] - sPts[0][0], sPts[1][1] - sPts[0][1]);
+  const botW = Math.hypot(sPts[2][0] - sPts[3][0], sPts[2][1] - sPts[3][1]);
+  const leftH = Math.hypot(sPts[3][0] - sPts[0][0], sPts[3][1] - sPts[0][1]);
+  const rightH = Math.hypot(sPts[2][0] - sPts[1][0], sPts[2][1] - sPts[1][1]);
+
+  let outW = Math.max(120, Math.round((topW + botW) / 2));
+  let outH = Math.max(120, Math.round((leftH + rightH) / 2));
+  const scale = Math.min(1, maxOutDim / Math.max(outW, outH));
+  outW = Math.max(120, Math.round(outW * scale));
+  outH = Math.max(120, Math.round(outH * scale));
+
+  const H = solveHomography(
+    [
+      [0, 0],
+      [outW, 0],
+      [outW, outH],
+      [0, outH],
+    ],
+    sPts
+  );
+
+  const srcCtx = srcCanvas.getContext("2d", { willReadFrequently: true });
+  const outCanvas = document.createElement("canvas");
+  outCanvas.width = outW;
+  outCanvas.height = outH;
+  const outCtx = outCanvas.getContext("2d");
+  if (!srcCtx || !outCtx) return srcCanvas;
+
+  const srcData = srcCtx.getImageData(0, 0, sw, sh).data;
+  const outImg = outCtx.createImageData(outW, outH);
+  const dst = outImg.data;
+
+  for (let y = 0; y < outH; y++) {
+    for (let x = 0; x < outW; x++) {
+      const denom = H[6] * x + H[7] * y + 1;
+      const sx = (H[0] * x + H[1] * y + H[2]) / denom;
+      const sy = (H[3] * x + H[4] * y + H[5]) / denom;
+
+      const x0 = Math.floor(sx);
+      const y0 = Math.floor(sy);
+      if (x0 < 0 || y0 < 0 || x0 >= sw - 1 || y0 >= sh - 1) continue;
+
+      const fx = sx - x0;
+      const fy = sy - y0;
+      const w00 = (1 - fx) * (1 - fy);
+      const w10 = fx * (1 - fy);
+      const w01 = (1 - fx) * fy;
+      const w11 = fx * fy;
+
+      const i00 = (y0 * sw + x0) * 4;
+      const i10 = i00 + 4;
+      const i01 = i00 + sw * 4;
+      const i11 = i01 + 4;
+      const di = (y * outW + x) * 4;
+
+      dst[di] = srcData[i00] * w00 + srcData[i10] * w10 + srcData[i01] * w01 + srcData[i11] * w11;
+      dst[di + 1] = srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11;
+      dst[di + 2] = srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11;
+      dst[di + 3] = 255;
+    }
+  }
+
+  outCtx.putImageData(outImg, 0, 0);
+  return outCanvas;
+}
 
 const FULL_CROP: CropRect = { x: 0, y: 0, w: 1, h: 1 };
 
@@ -239,8 +424,15 @@ export default function ImageEditorModal({
   const [isFlippedH, setIsFlippedH] = useState<boolean>(false);
   const [aspectRatio, setAspectRatio] = useState<AspectPreset>(defaultAspectRatio);
   const [crop, setCrop] = useState<CropRect>(FULL_CROP);
+  const [scanCorners, setScanCorners] = useState<[Point2D, Point2D, Point2D, Point2D]>([
+    { x: 0.06, y: 0.06 },
+    { x: 0.94, y: 0.06 },
+    { x: 0.94, y: 0.94 },
+    { x: 0.06, y: 0.94 },
+  ]);
   const [autoTrimmedNotice, setAutoTrimmedNotice] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<"crop" | "adjust" | "filter">("crop");
+  const [activeTab, setActiveTab] = useState<"crop" | "scan" | "adjust" | "filter">("crop");
+  const cornerDragIdxRef = useRef<number | null>(null);
 
   // Adjustments
   const [brightness, setBrightness] = useState<number>(100);
@@ -303,11 +495,14 @@ export default function ImageEditorModal({
         const { rect, detected } = detectArtworkBoundsFromCanvas(c);
         setAutoTrimmedNotice(detected);
         const ratioVal = getTargetRatioValue(targetPreset, cw, ch);
-        if (ratioVal) {
-          setCrop(fitCropToAspect(rect, ratioVal, cw, ch));
-        } else {
-          setCrop(rect);
-        }
+        const finalRect = ratioVal ? fitCropToAspect(rect, ratioVal, cw, ch) : rect;
+        setCrop(finalRect);
+        setScanCorners([
+          { x: finalRect.x, y: finalRect.y },
+          { x: finalRect.x + finalRect.w, y: finalRect.y },
+          { x: finalRect.x + finalRect.w, y: finalRect.y + finalRect.h },
+          { x: finalRect.x, y: finalRect.y + finalRect.h },
+        ]);
       }
     },
     []
@@ -538,6 +733,19 @@ export default function ImageEditorModal({
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
+    if (cornerDragIdxRef.current !== null && stageRefForScan.current) {
+      e.preventDefault();
+      const rect = stageRefForScan.current.getBoundingClientRect();
+      const nx = Math.max(0.01, Math.min(0.99, (e.clientX - rect.left) / Math.max(1, rect.width)));
+      const ny = Math.max(0.01, Math.min(0.99, (e.clientY - rect.top) / Math.max(1, rect.height)));
+      const idx = cornerDragIdxRef.current;
+      setScanCorners((prev) => {
+        const next = [...prev] as [Point2D, Point2D, Point2D, Point2D];
+        next[idx] = { x: nx, y: ny };
+        return next;
+      });
+      return;
+    }
     const drag = dragStateRef.current;
     if (!drag) return;
     e.preventDefault();
@@ -611,6 +819,33 @@ export default function ImageEditorModal({
 
   const endDrag = () => {
     dragStateRef.current = null;
+    cornerDragIdxRef.current = null;
+  };
+
+  const stageRefForScan = useRef<HTMLDivElement | null>(null);
+
+  const handleApplyPerspectiveScan = (enhanceDoc: boolean) => {
+    if (!stageCanvasRef.current) return;
+    setIsProcessing(true);
+    try {
+      const warped = warpPerspectiveFromCorners(stageCanvasRef.current, scanCorners, 1500);
+      stageCanvasRef.current = warped;
+      setStageNaturalSize({ w: warped.width, h: warped.height });
+      setStageUrl(warped.toDataURL("image/jpeg", 0.92));
+      setCrop(FULL_CROP);
+      setScanCorners([
+        { x: 0.02, y: 0.02 },
+        { x: 0.98, y: 0.02 },
+        { x: 0.98, y: 0.98 },
+        { x: 0.02, y: 0.98 },
+      ]);
+      if (enhanceDoc) {
+        handleApplyFilter("document");
+      }
+      setActiveTab("crop");
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   // Export exact cropped + straightened + filtered image
@@ -619,7 +854,9 @@ export default function ImageEditorModal({
     setIsProcessing(true);
 
     try {
-      const srcStage = stageCanvasRef.current;
+      const srcStage = activeTab === "scan"
+        ? warpPerspectiveFromCorners(stageCanvasRef.current, scanCorners, 1500)
+        : stageCanvasRef.current;
       const fullW = srcStage.width;
       const fullH = srcStage.height;
 
@@ -646,11 +883,12 @@ export default function ImageEditorModal({
       tCtx.drawImage(srcStage, -fullW / 2, -fullH / 2, fullW, fullH);
       tCtx.restore();
 
-      // 2. Slice exact user crop rectangle
-      const sx = Math.round(crop.x * fullW);
-      const sy = Math.round(crop.y * fullH);
-      const sw = Math.max(64, Math.min(fullW - sx, Math.round(crop.w * fullW)));
-      const sh = Math.max(64, Math.min(fullH - sy, Math.round(crop.h * fullH)));
+      // 2. Slice exact user crop rectangle (or full warped document when in scan tab)
+      const effectiveCrop = activeTab === "scan" ? FULL_CROP : crop;
+      const sx = Math.round(effectiveCrop.x * fullW);
+      const sy = Math.round(effectiveCrop.y * fullH);
+      const sw = Math.max(64, Math.min(fullW - sx, Math.round(effectiveCrop.w * fullW)));
+      const sh = Math.max(64, Math.min(fullH - sy, Math.round(effectiveCrop.h * fullH)));
 
       const maxOutDim = 1500;
       const outScale = Math.min(1, maxOutDim / Math.max(sw, sh));
@@ -776,6 +1014,7 @@ export default function ImageEditorModal({
             className="flex-1 relative flex items-center justify-center p-3 sm:p-5 overflow-hidden min-h-[270px] sm:min-h-[380px] select-none touch-none bg-neutral-950"
           >
             <div
+              ref={stageRefForScan}
               className="relative shadow-2xl bg-neutral-900 overflow-hidden"
               style={{
                 width: `${stageDisplaySize.w}px`,
@@ -798,108 +1037,144 @@ export default function ImageEditorModal({
                 }}
               />
 
-              {/* 4 Darkened Mask Regions Outside Crop Box (dims the desk area!) */}
-              <div
-                className="absolute left-0 right-0 top-0 bg-black/65 pointer-events-none"
-                style={{ height: `${crop.y * 100}%` }}
-              />
-              <div
-                className="absolute left-0 right-0 bottom-0 bg-black/65 pointer-events-none"
-                style={{ height: `${Math.max(0, (1 - crop.y - crop.h) * 100)}%` }}
-              />
-              <div
-                className="absolute left-0 bg-black/65 pointer-events-none"
-                style={{
-                  top: `${crop.y * 100}%`,
-                  height: `${crop.h * 100}%`,
-                  width: `${crop.x * 100}%`,
-                }}
-              />
-              <div
-                className="absolute right-0 bg-black/65 pointer-events-none"
-                style={{
-                  top: `${crop.y * 100}%`,
-                  height: `${crop.h * 100}%`,
-                  width: `${Math.max(0, (1 - crop.x - crop.w) * 100)}%`,
-                }}
-              />
+              {activeTab === "scan" ? (
+                <>
+                  {/* 4-Corner Perspective Document Scanner Overlay */}
+                  <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    className="absolute inset-0 w-full h-full pointer-events-none z-10"
+                  >
+                    <polygon
+                      points={scanCorners.map((c) => `${c.x * 100},${c.y * 100}`).join(" ")}
+                      fill="rgba(16, 185, 129, 0.14)"
+                      stroke="#10b981"
+                      strokeWidth="0.8"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                  {scanCorners.map((c, idx) => (
+                    <div
+                      key={idx}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+                        cornerDragIdxRef.current = idx;
+                      }}
+                      style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%` }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none z-20"
+                    >
+                      <span className="w-5 h-5 rounded-full bg-emerald-500 border-2 border-white shadow-lg ring-2 ring-emerald-400/50" />
+                    </div>
+                  ))}
+                </>
+              ) : (
+                <>
+                  {/* 4 Darkened Mask Regions Outside Crop Box (dims the desk area!) */}
+                  <div
+                    className="absolute left-0 right-0 top-0 bg-black/65 pointer-events-none"
+                    style={{ height: `${crop.y * 100}%` }}
+                  />
+                  <div
+                    className="absolute left-0 right-0 bottom-0 bg-black/65 pointer-events-none"
+                    style={{ height: `${Math.max(0, (1 - crop.y - crop.h) * 100)}%` }}
+                  />
+                  <div
+                    className="absolute left-0 bg-black/65 pointer-events-none"
+                    style={{
+                      top: `${crop.y * 100}%`,
+                      height: `${crop.h * 100}%`,
+                      width: `${crop.x * 100}%`,
+                    }}
+                  />
+                  <div
+                    className="absolute right-0 bg-black/65 pointer-events-none"
+                    style={{
+                      top: `${crop.y * 100}%`,
+                      height: `${crop.h * 100}%`,
+                      width: `${Math.max(0, (1 - crop.x - crop.w) * 100)}%`,
+                    }}
+                  />
 
-              {/* Interactive Draggable Crop Frame */}
-              <div
-                onPointerDown={(e) => startDrag("move", e)}
-                className="absolute border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.4)] cursor-move touch-none"
-                style={{
-                  left: `${crop.x * 100}%`,
-                  top: `${crop.y * 100}%`,
-                  width: `${crop.w * 100}%`,
-                  height: `${crop.h * 100}%`,
-                }}
-              >
-                {/* 3x3 Rule-of-Thirds Alignment Grid */}
-                <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">
-                  <div className="border-r border-b border-white/40" />
-                  <div className="border-r border-b border-white/40" />
-                  <div className="border-b border-white/40" />
-                  <div className="border-r border-b border-white/40" />
-                  <div className="border-r border-b border-white/40" />
-                  <div className="border-b border-white/40" />
-                  <div className="border-r border-white/40" />
-                  <div className="border-r border-white/40" />
-                  <div />
-                </div>
+                  {/* Interactive Draggable Crop Frame */}
+                  <div
+                    onPointerDown={(e) => startDrag("move", e)}
+                    className="absolute border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.4)] cursor-move touch-none"
+                    style={{
+                      left: `${crop.x * 100}%`,
+                      top: `${crop.y * 100}%`,
+                      width: `${crop.w * 100}%`,
+                      height: `${crop.h * 100}%`,
+                    }}
+                  >
+                    {/* 3x3 Rule-of-Thirds Alignment Grid */}
+                    <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">
+                      <div className="border-r border-b border-white/40" />
+                      <div className="border-r border-b border-white/40" />
+                      <div className="border-b border-white/40" />
+                      <div className="border-r border-b border-white/40" />
+                      <div className="border-r border-b border-white/40" />
+                      <div className="border-b border-white/40" />
+                      <div className="border-r border-white/40" />
+                      <div className="border-r border-white/40" />
+                      <div />
+                    </div>
 
-                {/* 4 Corner Handles (Large 36x36px Touch Targets) */}
-                <div
-                  onPointerDown={(e) => startDrag("nw", e)}
-                  className="absolute -top-4 -left-4 w-9 h-9 flex items-center justify-center cursor-nwse-resize touch-none z-20"
-                >
-                  <span className="w-4 h-4 border-t-4 border-l-4 border-orange-400 bg-white/20 rounded-tl-xs shadow-xs" />
-                </div>
-                <div
-                  onPointerDown={(e) => startDrag("ne", e)}
-                  className="absolute -top-4 -right-4 w-9 h-9 flex items-center justify-center cursor-nesw-resize touch-none z-20"
-                >
-                  <span className="w-4 h-4 border-t-4 border-r-4 border-orange-400 bg-white/20 rounded-tr-xs shadow-xs" />
-                </div>
-                <div
-                  onPointerDown={(e) => startDrag("sw", e)}
-                  className="absolute -bottom-4 -left-4 w-9 h-9 flex items-center justify-center cursor-nesw-resize touch-none z-20"
-                >
-                  <span className="w-4 h-4 border-b-4 border-l-4 border-orange-400 bg-white/20 rounded-bl-xs shadow-xs" />
-                </div>
-                <div
-                  onPointerDown={(e) => startDrag("se", e)}
-                  className="absolute -bottom-4 -right-4 w-9 h-9 flex items-center justify-center cursor-nwse-resize touch-none z-20"
-                >
-                  <span className="w-4 h-4 border-b-4 border-r-4 border-orange-400 bg-white/20 rounded-br-xs shadow-xs" />
-                </div>
+                    {/* 4 Corner Handles (Large 36x36px Touch Targets) */}
+                    <div
+                      onPointerDown={(e) => startDrag("nw", e)}
+                      className="absolute -top-4 -left-4 w-9 h-9 flex items-center justify-center cursor-nwse-resize touch-none z-20"
+                    >
+                      <span className="w-4 h-4 border-t-4 border-l-4 border-orange-400 bg-white/20 rounded-tl-xs shadow-xs" />
+                    </div>
+                    <div
+                      onPointerDown={(e) => startDrag("ne", e)}
+                      className="absolute -top-4 -right-4 w-9 h-9 flex items-center justify-center cursor-nesw-resize touch-none z-20"
+                    >
+                      <span className="w-4 h-4 border-t-4 border-r-4 border-orange-400 bg-white/20 rounded-tr-xs shadow-xs" />
+                    </div>
+                    <div
+                      onPointerDown={(e) => startDrag("sw", e)}
+                      className="absolute -bottom-4 -left-4 w-9 h-9 flex items-center justify-center cursor-nesw-resize touch-none z-20"
+                    >
+                      <span className="w-4 h-4 border-b-4 border-l-4 border-orange-400 bg-white/20 rounded-bl-xs shadow-xs" />
+                    </div>
+                    <div
+                      onPointerDown={(e) => startDrag("se", e)}
+                      className="absolute -bottom-4 -right-4 w-9 h-9 flex items-center justify-center cursor-nwse-resize touch-none z-20"
+                    >
+                      <span className="w-4 h-4 border-b-4 border-r-4 border-orange-400 bg-white/20 rounded-br-xs shadow-xs" />
+                    </div>
 
-                {/* 4 Edge Midpoint Handles (Easy single-side desk trim on mobile!) */}
-                <div
-                  onPointerDown={(e) => startDrag("n", e)}
-                  className="absolute -top-3.5 left-1/2 -translate-x-1/2 w-12 h-7 flex items-center justify-center cursor-ns-resize touch-none z-10"
-                >
-                  <span className="w-7 h-1.5 rounded-full bg-white shadow-md border border-black/30" />
-                </div>
-                <div
-                  onPointerDown={(e) => startDrag("s", e)}
-                  className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 w-12 h-7 flex items-center justify-center cursor-ns-resize touch-none z-10"
-                >
-                  <span className="w-7 h-1.5 rounded-full bg-white shadow-md border border-black/30" />
-                </div>
-                <div
-                  onPointerDown={(e) => startDrag("w", e)}
-                  className="absolute top-1/2 -left-3.5 -translate-y-1/2 w-7 h-12 flex items-center justify-center cursor-ew-resize touch-none z-10"
-                >
-                  <span className="w-1.5 h-7 rounded-full bg-white shadow-md border border-black/30" />
-                </div>
-                <div
-                  onPointerDown={(e) => startDrag("e", e)}
-                  className="absolute top-1/2 -right-3.5 -translate-y-1/2 w-7 h-12 flex items-center justify-center cursor-ew-resize touch-none z-10"
-                >
-                  <span className="w-1.5 h-7 rounded-full bg-white shadow-md border border-black/30" />
-                </div>
-              </div>
+                    {/* 4 Edge Midpoint Handles (Easy single-side desk trim on mobile!) */}
+                    <div
+                      onPointerDown={(e) => startDrag("n", e)}
+                      className="absolute -top-3.5 left-1/2 -translate-x-1/2 w-12 h-7 flex items-center justify-center cursor-ns-resize touch-none z-10"
+                    >
+                      <span className="w-7 h-1.5 rounded-full bg-white shadow-md border border-black/30" />
+                    </div>
+                    <div
+                      onPointerDown={(e) => startDrag("s", e)}
+                      className="absolute -bottom-3.5 left-1/2 -translate-x-1/2 w-12 h-7 flex items-center justify-center cursor-ns-resize touch-none z-10"
+                    >
+                      <span className="w-7 h-1.5 rounded-full bg-white shadow-md border border-black/30" />
+                    </div>
+                    <div
+                      onPointerDown={(e) => startDrag("w", e)}
+                      className="absolute top-1/2 -left-3.5 -translate-y-1/2 w-7 h-12 flex items-center justify-center cursor-ew-resize touch-none z-10"
+                    >
+                      <span className="w-1.5 h-7 rounded-full bg-white shadow-md border border-black/30" />
+                    </div>
+                    <div
+                      onPointerDown={(e) => startDrag("e", e)}
+                      className="absolute top-1/2 -right-3.5 -translate-y-1/2 w-7 h-12 flex items-center justify-center cursor-ew-resize touch-none z-10"
+                    >
+                      <span className="w-1.5 h-7 rounded-full bg-white shadow-md border border-black/30" />
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
@@ -921,11 +1196,10 @@ export default function ImageEditorModal({
                 <button
                   type="button"
                   onClick={() => handleApplyFilter(activeFilter === "document" ? "normal" : "document")}
-                  className={`py-2.5 px-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer border ${
-                    activeFilter === "document"
+                  className={`py-2.5 px-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer border ${activeFilter === "document"
                       ? "bg-orange-600 text-white border-orange-600"
                       : "bg-gradient-to-r from-orange-500 to-amber-500 text-white border-transparent hover:opacity-95"
-                  }`}
+                    }`}
                   title="ลดเงามืดบนกระดาษและเร่งสีผลงานให้สว่างคมชัด"
                 >
                   <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
@@ -940,40 +1214,77 @@ export default function ImageEditorModal({
                 <button
                   type="button"
                   onClick={() => setActiveTab("crop")}
-                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                    activeTab === "crop"
+                  className={`flex-1 py-1.5 text-[11px] font-bold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer ${activeTab === "crop"
                       ? "bg-white text-orange-600 shadow-2xs"
                       : "text-gray-500 hover:text-gray-900"
-                  }`}
+                    }`}
                 >
                   <Crop className="w-3.5 h-3.5" />
-                  <span>ครอป & หมุน</span>
+                  <span>ครอป</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("scan")}
+                  className={`flex-1 py-1.5 text-[11px] font-bold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer ${activeTab === "scan"
+                      ? "bg-white text-emerald-600 shadow-2xs"
+                      : "text-gray-500 hover:text-gray-900"
+                    }`}
+                >
+                  <ScanLine className="w-3.5 h-3.5" />
+                  <span>ดึง 4 มุม</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab("adjust")}
-                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                    activeTab === "adjust"
+                  className={`flex-1 py-1.5 text-[11px] font-bold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer ${activeTab === "adjust"
                       ? "bg-white text-orange-600 shadow-2xs"
                       : "text-gray-500 hover:text-gray-900"
-                  }`}
+                    }`}
                 >
                   <Sliders className="w-3.5 h-3.5" />
-                  <span>ปรับแสงสี</span>
+                  <span>แสงสี</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveTab("filter")}
-                  className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                    activeTab === "filter"
+                  className={`flex-1 py-1.5 text-[11px] font-bold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer ${activeTab === "filter"
                       ? "bg-white text-orange-600 shadow-2xs"
                       : "text-gray-500 hover:text-gray-900"
-                  }`}
+                    }`}
                 >
                   <Palette className="w-3.5 h-3.5" />
                   <span>โทนสี</span>
                 </button>
               </div>
+
+              {/* TAB: 4-CORNER PERSPECTIVE SCANNER */}
+              {activeTab === "scan" && (
+                <div className="space-y-3 animate-in fade-in duration-150">
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
+                    <p className="font-bold">📐 โหมดสแกนใบงาน (ดึงมุมที่เอียงให้ตรง)</p>
+                    <p className="text-[11px] text-emerald-800 leading-relaxed">
+                      ลากจุดสีเขียวทั้ง 4 มุมให้ตรงกับมุมกระดาษใบงาน แล้วกดปุ่มด้านล่าง ระบบจะดึงกระดาษให้ตั้งตรงและตัดพื้นโต๊ะทิ้งให้อัตโนมัติ!
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleApplyPerspectiveScan(true)}
+                    disabled={isProcessing}
+                    className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer"
+                  >
+                    <ScanLine className="w-4 h-4" />
+                    <span>✨ ดึงภาพให้ตรง + ปรับกระดาษสว่าง</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleApplyPerspectiveScan(false)}
+                    disabled={isProcessing}
+                    className="w-full py-2 px-3 rounded-xl bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 font-bold text-xs cursor-pointer"
+                  >
+                    ดึงให้ตรงอย่างเดียว (สีเดิม)
+                  </button>
+                </div>
+              )}
 
               {/* TAB 1: CROP & ROTATE */}
               {activeTab === "crop" && (
@@ -1004,11 +1315,10 @@ export default function ImageEditorModal({
                             key={item.id}
                             type="button"
                             onClick={() => handleSelectAspect(item.id)}
-                            className={`py-1.5 px-1 text-[11px] font-bold rounded-xl border text-center transition-all cursor-pointer ${
-                              selected
+                            className={`py-1.5 px-1 text-[11px] font-bold rounded-xl border text-center transition-all cursor-pointer ${selected
                                 ? "bg-orange-50 border-orange-500 text-orange-700 ring-2 ring-orange-500/10"
                                 : "border-gray-200 text-gray-600 hover:border-gray-300"
-                            }`}
+                              }`}
                           >
                             {item.label}
                           </button>
@@ -1030,11 +1340,10 @@ export default function ImageEditorModal({
                     <button
                       type="button"
                       onClick={handleFlipH}
-                      className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                        isFlippedH
+                      className={`p-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${isFlippedH
                           ? "border-orange-500 bg-orange-50 text-orange-700"
                           : "border-gray-200 hover:border-orange-400 hover:bg-orange-50/50 text-gray-700"
-                      }`}
+                        }`}
                     >
                       <FlipHorizontal className="w-3.5 h-3.5 text-orange-500 shrink-0" />
                       <span>พลิกซ้าย-ขวา</span>
@@ -1152,11 +1461,10 @@ export default function ImageEditorModal({
                       key={f.id}
                       type="button"
                       onClick={() => handleApplyFilter(f.id as FilterPreset)}
-                      className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                        activeFilter === f.id
+                      className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${activeFilter === f.id
                           ? "border-orange-500 bg-orange-50/70 ring-2 ring-orange-500/10"
                           : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
-                      }`}
+                        }`}
                     >
                       <p className={`text-xs font-bold ${activeFilter === f.id ? "text-orange-900" : "text-gray-800"}`}>
                         {f.name}

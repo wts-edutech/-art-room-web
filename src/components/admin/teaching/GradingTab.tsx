@@ -3,22 +3,22 @@
 import { swalAlert } from "@/lib/swal";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { 
-  CheckCircle2, 
-  Clock, 
-  AlertCircle, 
-  ExternalLink, 
-  FileText, 
-  Image as ImageIcon, 
-  Download, 
-  Search, 
-  FileSpreadsheet, 
-  X, 
-  Save, 
-  Sparkles, 
-  ChevronRight, 
-  Filter, 
-  Users, 
+import {
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  ExternalLink,
+  FileText,
+  Image as ImageIcon,
+  Download,
+  Search,
+  FileSpreadsheet,
+  X,
+  Save,
+  Sparkles,
+  ChevronRight,
+  Filter,
+  Users,
   RotateCw,
   Copy,
   Check,
@@ -68,8 +68,8 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
       const ts = Date.now();
       const preSubPromise = selectedAssignmentId
         ? fetch(`/api/submissions?assignmentId=${selectedAssignmentId}&_t=${ts}`, { cache: "no-store" })
-            .then((r) => (r.ok ? r.json() : []))
-            .catch(() => [])
+          .then((r) => (r.ok ? r.json() : []))
+          .catch(() => [])
         : Promise.resolve(null);
 
       const [dataAss, dataRooms, dataStudents, preSubs] = await Promise.all([
@@ -97,8 +97,8 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
         const subList = Array.isArray(preSubs)
           ? preSubs
           : await fetch(`/api/submissions?assignmentId=${targetAssId}&_t=${Date.now()}`, { cache: "no-store" })
-              .then((r) => (r.ok ? r.json() : []))
-              .catch(() => []);
+            .then((r) => (r.ok ? r.json() : []))
+            .catch(() => []);
         const validSubs = Array.isArray(subList) ? subList : [];
         setSubmissions(validSubs);
 
@@ -361,30 +361,29 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
   };
 
   // Submit Grade
-  const handleSaveGrade = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveGradeWithValues = async (scoreVal: string, statusVal: string, feedbackVal: string) => {
     if (!selectedSubmission) return;
 
     setIsSaving(true);
     try {
-      const effectiveStatus = (gradingStatus === "pending" && gradingScore !== "") ? "graded" : gradingStatus;
+      const effectiveStatus = (statusVal === "pending" && scoreVal !== "") ? "graded" : statusVal;
       const payload = selectedSubmission.id
         ? {
-            id: selectedSubmission.id,
-            score: gradingScore,
-            feedback: gradingFeedback,
-            status: effectiveStatus,
-            annotations: Object.keys(pendingAnnotations).length > 0 ? pendingAnnotations : undefined,
-          }
+          id: selectedSubmission.id,
+          score: scoreVal,
+          feedback: feedbackVal,
+          status: effectiveStatus,
+          annotations: Object.keys(pendingAnnotations).length > 0 ? pendingAnnotations : undefined,
+        }
         : {
-            assignmentId: selectedSubmission.assignmentId || selectedAssignmentId,
-            studentId: selectedSubmission.studentId,
-            studentName: selectedSubmission.studentName,
-            classroom: selectedSubmission.classroom || selectedClassroom,
-            score: gradingScore,
-            feedback: gradingFeedback,
-            status: effectiveStatus,
-          };
+          assignmentId: selectedSubmission.assignmentId || selectedAssignmentId,
+          studentId: selectedSubmission.studentId,
+          studentName: selectedSubmission.studentName,
+          classroom: selectedSubmission.classroom || selectedClassroom,
+          score: scoreVal,
+          feedback: feedbackVal,
+          status: effectiveStatus,
+        };
 
       const res = await fetch("/api/submissions", {
         method: "PUT",
@@ -405,6 +404,11 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleSaveGrade = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveGradeWithValues(gradingScore, gradingStatus, gradingFeedback);
   };
 
   // Export to Excel
@@ -446,9 +450,8 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, "สรุปคะแนน");
 
-      const fileName = `คะแนน_${(data.assignment?.title || "งาน").replace(/[^a-zA-Z0-9ก-๙]/g, "_")}_${
-        selectedClassroom || "ทุกห้อง"
-      }.xlsx`;
+      const fileName = `คะแนน_${(data.assignment?.title || "งาน").replace(/[^a-zA-Z0-9ก-๙]/g, "_")}_${selectedClassroom || "ทุกห้อง"
+        }.xlsx`;
 
       XLSX.writeFile(workbook, fileName);
     } catch (e) {
@@ -477,11 +480,10 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
           <button
             type="button"
             onClick={() => setGradingMode("assignment")}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition-all ${
-              gradingMode === "assignment"
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition-all ${gradingMode === "assignment"
                 ? "bg-white text-orange-600 shadow-xs"
                 : "text-gray-600 hover:text-gray-900"
-            }`}
+              }`}
           >
             <CheckCircle2 className="w-4 h-4" />
             1. ตรวจงานตามภาระงาน (By Assignment)
@@ -489,18 +491,16 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
           <button
             type="button"
             onClick={() => setGradingMode("individual")}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition-all ${
-              gradingMode === "individual"
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs md:text-sm font-bold transition-all ${gradingMode === "individual"
                 ? "bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-xs"
                 : "text-gray-600 hover:text-gray-900"
-            }`}
+              }`}
           >
             <Palette className="w-4 h-4" />
             2. รวมผลงานรายบุคคล (Individual Portfolios)
             <span
-              className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                gradingMode === "individual" ? "bg-white/25 text-white" : "bg-orange-100 text-orange-700"
-              }`}
+              className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${gradingMode === "individual" ? "bg-white/25 text-white" : "bg-orange-100 text-orange-700"
+                }`}
             >
               ใหม่
             </span>
@@ -522,843 +522,850 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
         <>
           {/* Filters Bar */}
           <div className="bg-white rounded-xl p-3 shadow-xs border border-gray-200/90 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2 flex-1">
-          {/* Grade Level Quick Filter Pills */}
-          {availableGrades.length > 1 && (
-            <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-lg">
-              <button
-                type="button"
-                onClick={() => setSelectedGradeFilter("all")}
-                className={`px-2.5 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
-                  selectedGradeFilter === "all"
-                    ? "bg-white text-orange-600 shadow-2xs"
-                    : "text-gray-600 hover:text-gray-900"
-                }`}
-              >
-                ทั้งหมด
-              </button>
-              {availableGrades.map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => {
-                    setSelectedGradeFilter(g);
-                    const firstInGrade = assignments.find((a) => getAssignmentGrade(a) === g);
-                    if (firstInGrade && getAssignmentGrade(currentAssignment) !== g) {
-                      setSelectedAssignmentId(firstInGrade.id);
-                      if (firstInGrade.classroomsList?.length > 0) {
-                        setSelectedClassroom(firstInGrade.classroomsList[0]);
-                      } else {
-                        setSelectedClassroom("");
-                      }
+            <div className="flex flex-wrap items-center gap-2 flex-1">
+              {/* Grade Level Quick Filter Pills */}
+              {availableGrades.length > 1 && (
+                <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedGradeFilter("all")}
+                    className={`px-2.5 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${selectedGradeFilter === "all"
+                        ? "bg-white text-orange-600 shadow-2xs"
+                        : "text-gray-600 hover:text-gray-900"
+                      }`}
+                  >
+                    ทั้งหมด
+                  </button>
+                  {availableGrades.map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => {
+                        setSelectedGradeFilter(g);
+                        const firstInGrade = assignments.find((a) => getAssignmentGrade(a) === g);
+                        if (firstInGrade && getAssignmentGrade(currentAssignment) !== g) {
+                          setSelectedAssignmentId(firstInGrade.id);
+                          if (firstInGrade.classroomsList?.length > 0) {
+                            setSelectedClassroom(firstInGrade.classroomsList[0]);
+                          } else {
+                            setSelectedClassroom("");
+                          }
+                        }
+                      }}
+                      className={`px-2.5 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${selectedGradeFilter === g
+                          ? "bg-white text-orange-600 shadow-2xs"
+                          : "text-gray-600 hover:text-gray-900"
+                        }`}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Assignment Selector (Grouped by Grade) */}
+              <div className="w-full sm:w-auto">
+                <select
+                  value={selectedAssignmentId}
+                  onChange={(e) => {
+                    setSelectedAssignmentId(e.target.value);
+                    const a = assignments.find((x) => x.id === e.target.value);
+                    if (a && a.classroomsList && a.classroomsList.length > 0) {
+                      setSelectedClassroom(a.classroomsList[0]);
+                    } else {
+                      setSelectedClassroom("");
                     }
                   }}
-                  className={`px-2.5 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
-                    selectedGradeFilter === g
-                      ? "bg-white text-orange-600 shadow-2xs"
-                      : "text-gray-600 hover:text-gray-900"
-                  }`}
+                  className="h-10 px-3 rounded-lg border border-gray-200 bg-white hover:border-gray-300 focus:border-orange-500 outline-none text-sm font-semibold text-gray-800 transition-colors cursor-pointer"
                 >
-                  {g}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Assignment Selector (Grouped by Grade) */}
-          <div className="w-full sm:w-auto">
-            <select
-              value={selectedAssignmentId}
-              onChange={(e) => {
-                setSelectedAssignmentId(e.target.value);
-                const a = assignments.find((x) => x.id === e.target.value);
-                if (a && a.classroomsList && a.classroomsList.length > 0) {
-                  setSelectedClassroom(a.classroomsList[0]);
-                } else {
-                  setSelectedClassroom("");
-                }
-              }}
-              className="h-10 px-3 rounded-lg border border-gray-200 bg-white hover:border-gray-300 focus:border-orange-500 outline-none text-sm font-semibold text-gray-800 transition-colors cursor-pointer"
-            >
-              {groupedAssignments.map((group) => (
-                <optgroup key={group.grade} label={`ระดับชั้น ${group.grade}`}>
-                  {group.items.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      [{group.grade}] {a.title} ({a.maxScore} คะแนน)
-                    </option>
+                  {groupedAssignments.map((group) => (
+                    <optgroup key={group.grade} label={`ระดับชั้น ${group.grade}`}>
+                      {group.items.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          [{group.grade}] {a.title} ({a.maxScore} คะแนน)
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
+                </select>
+              </div>
 
-          {/* Classroom Selector */}
-          <div className="w-full sm:w-auto">
-            <select
-              value={selectedClassroom}
-              onChange={(e) => setSelectedClassroom(e.target.value)}
-              className="h-10 px-3 rounded-lg border border-gray-200 bg-white hover:border-gray-300 focus:border-orange-500 outline-none text-sm font-medium text-gray-800 transition-colors cursor-pointer"
-            >
-              <option value="">ทุกห้องเรียน (ส่งรวม {submissions.length} คน)</option>
-              {availableClassrooms.map((roomName: string, idx: number) => {
-                const st = roomStatsMap.get(roomName);
-                const subCnt = st?.submitted || 0;
-                const pendCnt = st?.pending || 0;
-                const label =
-                  subCnt > 0
-                    ? `ห้อง ${roomName} (ส่งแล้ว ${subCnt}${pendCnt > 0 ? ` • รอตรวจ ${pendCnt}` : " • ตรวจครบ"})`
-                    : `ห้อง ${roomName} (ยังไม่ส่ง)`;
-                return (
-                  <option key={idx} value={roomName}>
-                    {label}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          {/* Search Box */}
-          <div className="w-full sm:w-60">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="ค้นหาชื่อ หรือ รหัสนักเรียน..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-10 pl-10 pr-3 rounded-lg border border-gray-200 bg-white hover:border-gray-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-sm text-gray-800 transition-colors placeholder:text-gray-400"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Export Excel & LINE Reminder Buttons */}
-        <div className="shrink-0 self-end md:self-center flex items-center gap-2">
-          <button
-            type="button"
-            onClick={async () => {
-              await fetchSubmissions(false);
-              setIsLineReminderOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg bg-[#06C755] hover:bg-[#05b34c] text-white font-bold text-sm shadow-xs hover:shadow-md hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
-            title="เปิดระบบแจ้งเตือนทาง LINE สำหรับนักเรียนที่ยังไม่ส่งงาน"
-          >
-            <MessageCircle className="w-4 h-4 fill-white text-white" />
-            <span>แจ้งเตือน LINE (คนค้างส่ง)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm shadow-2xs active:scale-95 transition-all cursor-pointer"
-            title="ดาวน์โหลดคะแนนห้องนี้เป็น Excel"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Export Excel</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Quick Classroom Switcher Pills */}
-      {availableClassrooms.length > 1 && (
-        <div className="bg-white rounded-xl p-2.5 border border-gray-200/90 shadow-xs flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-bold text-gray-500 px-2 flex items-center gap-1">
-            <Users className="w-3.5 h-3.5 text-orange-500" />
-            เลือกห้องเรียน:
-          </span>
-          <button
-            type="button"
-            onClick={() => setSelectedClassroom("")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              selectedClassroom === ""
-                ? "bg-slate-900 text-white shadow-xs"
-                : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-            }`}
-          >
-            <span>ทุกห้อง</span>
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-white/20 font-mono">
-              {submissions.length}
-            </span>
-          </button>
-          {availableClassrooms.map((roomName: string) => {
-            const st = roomStatsMap.get(roomName);
-            const subCnt = st?.submitted || 0;
-            const pendCnt = st?.pending || 0;
-            const isSelected = selectedClassroom === roomName;
-            return (
-              <button
-                key={roomName}
-                type="button"
-                onClick={() => setSelectedClassroom(roomName)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
-                  isSelected
-                    ? "bg-orange-500 text-white border-orange-600 shadow-xs"
-                    : subCnt > 0
-                    ? "bg-amber-50/80 text-amber-900 border-amber-200 hover:bg-amber-100"
-                    : "bg-gray-50 text-gray-400 border-gray-200 hover:bg-gray-100"
-                }`}
-              >
-                <span>{roomName}</span>
-                {subCnt > 0 ? (
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                      isSelected
-                        ? "bg-white text-orange-600 font-extrabold"
-                        : pendCnt > 0
-                        ? "bg-amber-500 text-white"
-                        : "bg-emerald-500 text-white"
-                    }`}
-                  >
-                    ส่ง {subCnt}{pendCnt > 0 ? ` (รอตรวจ ${pendCnt})` : " ✓"}
-                  </span>
-                ) : (
-                  <span className="text-[10px] opacity-70 font-mono">(0)</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Status Segmented Tabs + Quick Summary */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-1.5 rounded-xl border border-gray-200/90 shadow-xs">
-        <div className="flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setStatusFilter("all")}
-            className={`px-3.5 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${
-              statusFilter === "all"
-                ? "bg-orange-500 text-white font-semibold shadow-xs"
-                : "text-gray-600 hover:text-orange-600 hover:bg-orange-50 font-medium"
-            }`}
-          >
-            ทั้งหมด <span className="opacity-75 font-mono text-xs ml-0.5">({totalStudents})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setStatusFilter("missing")}
-            className={`px-3.5 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${
-              statusFilter === "missing"
-                ? "bg-rose-500 text-white font-semibold shadow-2xs"
-                : "text-gray-600 hover:text-rose-600 hover:bg-rose-50 font-medium"
-            }`}
-          >
-            ยังไม่ส่ง <span className="opacity-75 font-mono text-xs ml-0.5">({missingCount})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setStatusFilter("pending")}
-            className={`px-3.5 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${
-              statusFilter === "pending"
-                ? "bg-amber-500 text-white font-semibold shadow-2xs"
-                : "text-gray-600 hover:text-amber-600 hover:bg-amber-50 font-medium"
-            }`}
-          >
-            รอตรวจ <span className="opacity-75 font-mono text-xs ml-0.5">({pendingCount})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setStatusFilter("graded")}
-            className={`px-3.5 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${
-              statusFilter === "graded"
-                ? "bg-emerald-600 text-white font-semibold shadow-2xs"
-                : "text-gray-600 hover:text-emerald-600 hover:bg-emerald-50 font-medium"
-            }`}
-          >
-            ตรวจแล้ว <span className="opacity-75 font-mono text-xs ml-0.5">({gradedCount})</span>
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2 px-3 py-1 text-xs text-gray-500 font-medium">
-          <span>{selectedClassroom ? `ห้อง ${selectedClassroom}` : "ทุกห้อง"}</span>
-          <span>•</span>
-          <span>คะแนนเต็ม {currentAssignment?.maxScore || 10}</span>
-          <button
-            type="button"
-            onClick={() => fetchSubmissions(false)}
-            className="p-1 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors cursor-pointer"
-            title="รีเฟรชข้อมูล"
-          >
-            <RotateCw className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Missing Students Notification Strip */}
-      {selectedClassroom && (
-        missingStudents.length > 0 ? (
-          <div className="bg-gray-50/70 border border-gray-200/90 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-sm">
-            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 mt-1 sm:mt-0" />
-              <div className="text-gray-700 leading-normal">
-                <span className="font-semibold text-gray-900">ยังไม่ส่งงาน {missingCount} คน:</span>{" "}
-                <span className="font-mono text-rose-600 font-semibold">
-                  {formatRollRanges(missingStudents, totalStudents)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowDetailedMissing(!showDetailedMissing)}
-                  className="ml-2 text-gray-400 hover:text-gray-700 underline text-xs cursor-pointer"
+              {/* Classroom Selector */}
+              <div className="w-full sm:w-auto">
+                <select
+                  value={selectedClassroom}
+                  onChange={(e) => setSelectedClassroom(e.target.value)}
+                  className="h-10 px-3 rounded-lg border border-gray-200 bg-white hover:border-gray-300 focus:border-orange-500 outline-none text-sm font-medium text-gray-800 transition-colors cursor-pointer"
                 >
-                  {showDetailedMissing ? "ซ่อนรายชื่อ" : "ดูรายคน"}
-                </button>
+                  <option value="">ทุกห้องเรียน (ส่งรวม {submissions.length} คน)</option>
+                  {availableClassrooms.map((roomName: string, idx: number) => {
+                    const st = roomStatsMap.get(roomName);
+                    const subCnt = st?.submitted || 0;
+                    const pendCnt = st?.pending || 0;
+                    const label =
+                      subCnt > 0
+                        ? `ห้อง ${roomName} (ส่งแล้ว ${subCnt}${pendCnt > 0 ? ` • รอตรวจ ${pendCnt}` : " • ตรวจครบ"})`
+                        : `ห้อง ${roomName} (ยังไม่ส่ง)`;
+                    return (
+                      <option key={idx} value={roomName}>
+                        {label}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              {/* Search Box */}
+              <div className="w-full sm:w-60">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="ค้นหาชื่อ หรือ รหัสนักเรียน..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full h-10 pl-10 pr-3 rounded-lg border border-gray-200 bg-white hover:border-gray-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-sm text-gray-800 transition-colors placeholder:text-gray-400"
+                  />
+                </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+            {/* Export Excel & LINE Reminder Buttons */}
+            <div className="shrink-0 self-end md:self-center flex items-center gap-2">
               <button
                 type="button"
                 onClick={async () => {
                   await fetchSubmissions(false);
                   setIsLineReminderOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#06C755] hover:bg-[#05b34c] text-white font-bold text-xs shrink-0 transition-all cursor-pointer shadow-xs active:scale-95"
+                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg bg-[#06C755] hover:bg-[#05b34c] text-white font-bold text-sm shadow-xs hover:shadow-md hover:scale-[1.02] active:scale-95 transition-all cursor-pointer"
                 title="เปิดระบบแจ้งเตือนทาง LINE สำหรับนักเรียนที่ยังไม่ส่งงาน"
               >
-                <MessageCircle className="w-3.5 h-3.5 fill-white text-white" />
-                <span>แจ้งเตือนทาง LINE</span>
+                <MessageCircle className="w-4 h-4 fill-white text-white" />
+                <span>แจ้งเตือน LINE (คนค้างส่ง)</span>
               </button>
 
               <button
                 type="button"
-                onClick={handleCopyMissingList}
-                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 font-medium text-xs shrink-0 transition-all cursor-pointer shadow-2xs active:scale-95"
-                title="คัดลอกรายชื่อส่งกลุ่ม LINE แบบย่อ"
+                onClick={handleExportExcel}
+                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm shadow-2xs active:scale-95 transition-all cursor-pointer"
+                title="ดาวน์โหลดคะแนนห้องนี้เป็น Excel"
               >
-                {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{isCopied ? "คัดลอกแล้ว" : "คัดลอกด่วน"}</span>
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Export Excel</span>
               </button>
             </div>
           </div>
-        ) : (
-          <div className="bg-gray-50 border border-gray-200/90 rounded-xl p-3 flex items-center gap-2 text-xs font-semibold text-emerald-700">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>ห้อง {selectedClassroom} ส่งงานครบทุกคนแล้ว ({submittedCount}/{totalStudents} คน)</span>
-          </div>
-        )
-      )}
 
-      {/* Optional Expanded Detailed Chips */}
-      {selectedClassroom && missingStudents.length > 0 && showDetailedMissing && (
-        <div className="p-3 bg-white border border-gray-200/80 rounded-xl flex flex-wrap gap-1.5 animate-in fade-in duration-200">
-          {missingStudents.map((st, i) => (
-            <span
-              key={st.id}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-700"
-            >
-              <span className="font-mono font-semibold text-rose-600">เลขที่ {st.studentNumber || (i + 1)}</span>
-              <span className="font-normal text-gray-600">({st.name.split(" ")[0]})</span>
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Students Submissions Table */}
-      <div className="bg-white rounded-xl shadow-xs border border-gray-200/90 overflow-hidden">
-        <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
-          <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead className="bg-gray-50/75 text-gray-500 uppercase tracking-wider sticky top-0 z-10 text-xs font-semibold border-b border-gray-100">
-              <tr>
-                <th className="px-4 py-2.5 font-semibold text-center w-14">เลขที่</th>
-                <th className="px-4 py-2.5 font-semibold w-20">รหัส</th>
-                <th className="px-5 py-2.5 font-semibold">ชื่อ - นามสกุล</th>
-                <th className="px-4 py-2.5 font-semibold text-center">ห้อง</th>
-                <th className="px-5 py-2.5 font-semibold">สถานะ</th>
-                <th className="px-4 py-2.5 font-semibold text-center">ไฟล์แนบ</th>
-                <th className="px-5 py-2.5 font-semibold text-center">คะแนน</th>
-                <th className="px-5 py-2.5 font-semibold text-center">จัดการ</th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-gray-100 text-sm">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-gray-500 text-sm">
-                    <div className="inline-flex items-center gap-2">
-                      <div className="w-4 h-4 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
-                      <span>กำลังโหลดข้อมูลการตรวจงาน...</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : currentClassStudents.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-gray-400 text-sm">
-                    ไม่พบรายชื่อนักเรียนในห้องนี้ (กรุณาเลือกห้องเรียนที่มีนักเรียน หรือเพิ่มนักเรียนในระบบ)
-                  </td>
-                </tr>
-              ) : (
-                currentClassStudents
-                  .filter((st) => {
-                    const q = searchQuery.trim().toLowerCase();
-                    const matchSearch =
-                      !q ||
-                      st.id.includes(q) ||
-                      st.name.toLowerCase().includes(q) ||
-                      (st.studentNumber && String(st.studentNumber).includes(q));
-
-                    const sub = getSubmissionForStudent(st);
-                    if (statusFilter === "missing") return matchSearch && !sub;
-                    if (statusFilter === "pending") return matchSearch && sub && sub.status !== "graded";
-                    if (statusFilter === "graded") return matchSearch && sub && sub.status === "graded";
-                    return matchSearch;
-                  })
-                  .map((student, idx) => {
-                    const sub = getSubmissionForStudent(student);
-                    const seatNumber = student.studentNumber || (idx + 1);
-
-                    return (
-                      <tr
-                        key={student.id}
-                        className="hover:bg-gray-50/70 transition-colors"
+          {/* Quick Classroom Switcher Pills */}
+          {availableClassrooms.length > 1 && (
+            <div className="bg-white rounded-xl p-2.5 border border-gray-200/90 shadow-xs flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-bold text-gray-500 px-2 flex items-center gap-1">
+                <Users className="w-3.5 h-3.5 text-orange-500" />
+                เลือกห้องเรียน:
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedClassroom("")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${selectedClassroom === ""
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}
+              >
+                <span>ทุกห้อง</span>
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-white/20 font-mono">
+                  {submissions.length}
+                </span>
+              </button>
+              {availableClassrooms.map((roomName: string) => {
+                const st = roomStatsMap.get(roomName);
+                const subCnt = st?.submitted || 0;
+                const pendCnt = st?.pending || 0;
+                const isSelected = selectedClassroom === roomName;
+                return (
+                  <button
+                    key={roomName}
+                    type="button"
+                    onClick={() => setSelectedClassroom(roomName)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${isSelected
+                        ? "bg-orange-500 text-white border-orange-600 shadow-xs"
+                        : subCnt > 0
+                          ? "bg-amber-50/80 text-amber-900 border-amber-200 hover:bg-amber-100"
+                          : "bg-gray-50 text-gray-400 border-gray-200 hover:bg-gray-100"
+                      }`}
+                  >
+                    <span>{roomName}</span>
+                    {subCnt > 0 ? (
+                      <span
+                        className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${isSelected
+                            ? "bg-white text-orange-600 font-extrabold"
+                            : pendCnt > 0
+                              ? "bg-amber-500 text-white"
+                              : "bg-emerald-500 text-white"
+                          }`}
                       >
-                        {/* Roll / Seat Number (เลขที่) */}
-                        <td className="px-4 py-2.5 text-center font-mono font-medium text-gray-700">
-                          {seatNumber}
-                        </td>
+                        ส่ง {subCnt}{pendCnt > 0 ? ` (รอตรวจ ${pendCnt})` : " ✓"}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] opacity-70 font-mono">(0)</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-                        {/* Student ID */}
-                        <td className="px-4 py-2.5 font-mono text-xs text-gray-500">
-                          {student.id}
-                        </td>
+          {/* Status Segmented Tabs + Quick Summary */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-1.5 rounded-xl border border-gray-200/90 shadow-xs">
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setStatusFilter("all")}
+                className={`px-3.5 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${statusFilter === "all"
+                    ? "bg-orange-500 text-white font-semibold shadow-xs"
+                    : "text-gray-600 hover:text-orange-600 hover:bg-orange-50 font-medium"
+                  }`}
+              >
+                ทั้งหมด <span className="opacity-75 font-mono text-xs ml-0.5">({totalStudents})</span>
+              </button>
 
-                        {/* Name */}
-                        <td className="px-5 py-2.5 font-medium text-gray-900">
-                          {student.name}
-                        </td>
+              <button
+                type="button"
+                onClick={() => setStatusFilter("missing")}
+                className={`px-3.5 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${statusFilter === "missing"
+                    ? "bg-rose-500 text-white font-semibold shadow-2xs"
+                    : "text-gray-600 hover:text-rose-600 hover:bg-rose-50 font-medium"
+                  }`}
+              >
+                ยังไม่ส่ง <span className="opacity-75 font-mono text-xs ml-0.5">({missingCount})</span>
+              </button>
 
-                        {/* Classroom */}
-                        <td className="px-4 py-2.5 text-center text-xs text-gray-500">
-                          {student.classroom || selectedClassroom || "-"}
-                        </td>
+              <button
+                type="button"
+                onClick={() => setStatusFilter("pending")}
+                className={`px-3.5 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${statusFilter === "pending"
+                    ? "bg-amber-500 text-white font-semibold shadow-2xs"
+                    : "text-gray-600 hover:text-amber-600 hover:bg-amber-50 font-medium"
+                  }`}
+              >
+                รอตรวจ <span className="opacity-75 font-mono text-xs ml-0.5">({pendingCount})</span>
+              </button>
 
-                        {/* Submission Status */}
-                        <td className="px-5 py-2.5">
-                          {sub ? (
-                            <div className="flex items-center gap-1.5">
-                              {sub.status === "graded" ? (
-                                <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600 font-medium">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                  ตรวจแล้ว
+              <button
+                type="button"
+                onClick={() => setStatusFilter("graded")}
+                className={`px-3.5 py-1.5 rounded-lg text-sm transition-all cursor-pointer ${statusFilter === "graded"
+                    ? "bg-emerald-600 text-white font-semibold shadow-2xs"
+                    : "text-gray-600 hover:text-emerald-600 hover:bg-emerald-50 font-medium"
+                  }`}
+              >
+                ตรวจแล้ว <span className="opacity-75 font-mono text-xs ml-0.5">({gradedCount})</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 px-3 py-1 text-xs text-gray-500 font-medium">
+              <span>{selectedClassroom ? `ห้อง ${selectedClassroom}` : "ทุกห้อง"}</span>
+              <span>•</span>
+              <span>คะแนนเต็ม {currentAssignment?.maxScore || 10}</span>
+              <button
+                type="button"
+                onClick={() => fetchSubmissions(false)}
+                className="p-1 hover:text-gray-900 hover:bg-gray-100 rounded-md transition-colors cursor-pointer"
+                title="รีเฟรชข้อมูล"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Missing Students Notification Strip */}
+          {selectedClassroom && (
+            missingStudents.length > 0 ? (
+              <div className="bg-gray-50/70 border border-gray-200/90 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-sm">
+                <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                  <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 mt-1 sm:mt-0" />
+                  <div className="text-gray-700 leading-normal">
+                    <span className="font-semibold text-gray-900">ยังไม่ส่งงาน {missingCount} คน:</span>{" "}
+                    <span className="font-mono text-rose-600 font-semibold">
+                      {formatRollRanges(missingStudents, totalStudents)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowDetailedMissing(!showDetailedMissing)}
+                      className="ml-2 text-gray-400 hover:text-gray-700 underline text-xs cursor-pointer"
+                    >
+                      {showDetailedMissing ? "ซ่อนรายชื่อ" : "ดูรายคน"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetchSubmissions(false);
+                      setIsLineReminderOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#06C755] hover:bg-[#05b34c] text-white font-bold text-xs shrink-0 transition-all cursor-pointer shadow-xs active:scale-95"
+                    title="เปิดระบบแจ้งเตือนทาง LINE สำหรับนักเรียนที่ยังไม่ส่งงาน"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 fill-white text-white" />
+                    <span>แจ้งเตือนทาง LINE</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyMissingList}
+                    className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 font-medium text-xs shrink-0 transition-all cursor-pointer shadow-2xs active:scale-95"
+                    title="คัดลอกรายชื่อส่งกลุ่ม LINE แบบย่อ"
+                  >
+                    {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{isCopied ? "คัดลอกแล้ว" : "คัดลอกด่วน"}</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-gray-50 border border-gray-200/90 rounded-xl p-3 flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>ห้อง {selectedClassroom} ส่งงานครบทุกคนแล้ว ({submittedCount}/{totalStudents} คน)</span>
+              </div>
+            )
+          )}
+
+          {/* Optional Expanded Detailed Chips */}
+          {selectedClassroom && missingStudents.length > 0 && showDetailedMissing && (
+            <div className="p-3 bg-white border border-gray-200/80 rounded-xl flex flex-wrap gap-1.5 animate-in fade-in duration-200">
+              {missingStudents.map((st, i) => (
+                <span
+                  key={st.id}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-700"
+                >
+                  <span className="font-mono font-semibold text-rose-600">เลขที่ {st.studentNumber || (i + 1)}</span>
+                  <span className="font-normal text-gray-600">({st.name.split(" ")[0]})</span>
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Students Submissions Table */}
+          <div className="bg-white rounded-xl shadow-xs border border-gray-200/90 overflow-hidden">
+            <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+              <table className="w-full text-left text-sm whitespace-nowrap">
+                <thead className="bg-gray-50/75 text-gray-500 uppercase tracking-wider sticky top-0 z-10 text-xs font-semibold border-b border-gray-100">
+                  <tr>
+                    <th className="px-4 py-2.5 font-semibold text-center w-14">เลขที่</th>
+                    <th className="px-4 py-2.5 font-semibold w-20">รหัส</th>
+                    <th className="px-5 py-2.5 font-semibold">ชื่อ - นามสกุล</th>
+                    <th className="px-4 py-2.5 font-semibold text-center">ห้อง</th>
+                    <th className="px-5 py-2.5 font-semibold">สถานะ</th>
+                    <th className="px-4 py-2.5 font-semibold text-center">ไฟล์แนบ</th>
+                    <th className="px-5 py-2.5 font-semibold text-center">คะแนน</th>
+                    <th className="px-5 py-2.5 font-semibold text-center">จัดการ</th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-gray-100 text-sm">
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={8} className="px-6 py-12 text-center text-gray-500 text-sm">
+                        <div className="inline-flex items-center gap-2">
+                          <div className="w-4 h-4 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
+                          <span>กำลังโหลดข้อมูลการตรวจงาน...</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : currentClassStudents.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-6 py-12 text-center text-gray-400 text-sm">
+                        ไม่พบรายชื่อนักเรียนในห้องนี้ (กรุณาเลือกห้องเรียนที่มีนักเรียน หรือเพิ่มนักเรียนในระบบ)
+                      </td>
+                    </tr>
+                  ) : (
+                    currentClassStudents
+                      .filter((st) => {
+                        const q = searchQuery.trim().toLowerCase();
+                        const matchSearch =
+                          !q ||
+                          st.id.includes(q) ||
+                          st.name.toLowerCase().includes(q) ||
+                          (st.studentNumber && String(st.studentNumber).includes(q));
+
+                        const sub = getSubmissionForStudent(st);
+                        if (statusFilter === "missing") return matchSearch && !sub;
+                        if (statusFilter === "pending") return matchSearch && sub && sub.status !== "graded";
+                        if (statusFilter === "graded") return matchSearch && sub && sub.status === "graded";
+                        return matchSearch;
+                      })
+                      .map((student, idx) => {
+                        const sub = getSubmissionForStudent(student);
+                        const seatNumber = student.studentNumber || (idx + 1);
+
+                        return (
+                          <tr
+                            key={student.id}
+                            className="hover:bg-gray-50/70 transition-colors"
+                          >
+                            {/* Roll / Seat Number (เลขที่) */}
+                            <td className="px-4 py-2.5 text-center font-mono font-medium text-gray-700">
+                              {seatNumber}
+                            </td>
+
+                            {/* Student ID */}
+                            <td className="px-4 py-2.5 font-mono text-xs text-gray-500">
+                              {student.id}
+                            </td>
+
+                            {/* Name */}
+                            <td className="px-5 py-2.5 font-medium text-gray-900">
+                              {student.name}
+                            </td>
+
+                            {/* Classroom */}
+                            <td className="px-4 py-2.5 text-center text-xs text-gray-500">
+                              {student.classroom || selectedClassroom || "-"}
+                            </td>
+
+                            {/* Submission Status */}
+                            <td className="px-5 py-2.5">
+                              {sub ? (
+                                <div className="flex items-center gap-1.5">
+                                  {sub.status === "graded" ? (
+                                    <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600 font-medium">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                      ตรวจแล้ว
+                                    </span>
+                                  ) : sub.status === "resubmit" ? (
+                                    <span className="inline-flex items-center gap-1.5 text-xs text-rose-600 font-medium">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                                      แจ้งแก้ไข
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1.5 text-xs text-amber-600 font-medium">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                      รอตรวจ
+                                    </span>
+                                  )}
+
+                                  {sub.isLate && (
+                                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-orange-50 text-orange-600 font-medium">
+                                      ช้า
+                                    </span>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 text-xs text-gray-400">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-gray-300" />
+                                  ยังไม่ส่ง
                                 </span>
-                              ) : sub.status === "resubmit" ? (
-                                <span className="inline-flex items-center gap-1.5 text-xs text-rose-600 font-medium">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                                  แจ้งแก้ไข
+                              )}
+                            </td>
+
+                            {/* Attachments Preview Icons */}
+                            <td className="px-4 py-2.5 text-center">
+                              {sub ? (
+                                <div className="flex items-center justify-center gap-1.5">
+                                  {sub.imageUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setLightboxImage(sub.imageUrl)}
+                                      className="w-7 h-7 rounded-lg overflow-hidden border border-gray-200 hover:border-gray-400 transition-colors cursor-pointer flex items-center justify-center relative bg-gray-50"
+                                      title="คลิกดูภาพผลงาน"
+                                    >
+                                      <ImageIcon className="w-3.5 h-3.5 text-gray-400" />
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={sub.imageUrl}
+                                        alt="work"
+                                        loading="lazy"
+                                        decoding="async"
+                                        className="w-full h-full object-cover absolute inset-0 bg-gray-50"
+                                        onError={(e) => {
+                                          (e.currentTarget as HTMLElement).style.display = 'none';
+                                        }}
+                                      />
+                                    </button>
+                                  )}
+
+                                  {sub.externalLink && (
+                                    <a
+                                      href={sub.externalLink}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="w-7 h-7 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-50 flex items-center justify-center transition-colors"
+                                      title="เปิดลิงก์ผลงาน"
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </a>
+                                  )}
+
+                                  {sub.fileUrl && (
+                                    <a
+                                      href={sub.fileUrl}
+                                      download={sub.fileName || "attachment"}
+                                      className="w-7 h-7 rounded-lg text-gray-500 hover:text-emerald-600 hover:bg-emerald-50 flex items-center justify-center transition-colors"
+                                      title="ดาวน์โหลดไฟล์แนบ"
+                                    >
+                                      <Download className="w-3.5 h-3.5" />
+                                    </a>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-gray-300">-</span>
+                              )}
+                            </td>
+
+                            {/* Score */}
+                            <td className="px-5 py-2.5 text-center">
+                              {sub && sub.score !== null ? (
+                                <span className="font-semibold text-xs sm:text-sm text-emerald-600 font-mono">
+                                  {sub.score} / {currentAssignment?.maxScore || 10}
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1.5 text-xs text-amber-600 font-medium">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                                  รอตรวจ
-                                </span>
+                                <span className="text-gray-300 font-mono text-xs">-</span>
                               )}
+                            </td>
 
-                              {sub.isLate && (
-                                <span className="px-1.5 py-0.2 rounded text-[10px] bg-orange-50 text-orange-600 font-medium">
-                                  ช้า
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 text-xs text-gray-400">
-                              <span className="w-1.5 h-1.5 rounded-full bg-gray-300" />
-                              ยังไม่ส่ง
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Attachments Preview Icons */}
-                        <td className="px-4 py-2.5 text-center">
-                          {sub ? (
-                            <div className="flex items-center justify-center gap-1.5">
-                              {sub.imageUrl && (
+                            {/* Action Button */}
+                            <td className="px-5 py-2.5 text-center">
+                              {sub ? (
                                 <button
                                   type="button"
-                                  onClick={() => setLightboxImage(sub.imageUrl)}
-                                  className="w-7 h-7 rounded-lg overflow-hidden border border-gray-200 hover:border-gray-400 transition-colors cursor-pointer flex items-center justify-center relative bg-gray-50"
-                                  title="คลิกดูภาพผลงาน"
+                                  onClick={() => handleOpenGrading(sub)}
+                                  className="px-3 py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-medium text-xs transition-colors cursor-pointer"
                                 >
-                                  <ImageIcon className="w-3.5 h-3.5 text-gray-400" />
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={sub.imageUrl}
-                                    alt="work"
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="w-full h-full object-cover absolute inset-0 bg-gray-50"
-                                    onError={(e) => {
-                                      (e.currentTarget as HTMLElement).style.display = 'none';
-                                    }}
-                                  />
+                                  ตรวจงาน
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenGrading(null, student)}
+                                  title="ลงคะแนนตรง (กรณีส่งใบงานกระดาษกับครูแล้ว)"
+                                  className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-orange-50 text-gray-600 hover:text-orange-700 border border-gray-200 hover:border-orange-300 font-medium text-xs transition-colors cursor-pointer"
+                                >
+                                  + ลงคะแนน
                                 </button>
                               )}
-
-                              {sub.externalLink && (
-                                <a
-                                  href={sub.externalLink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="w-7 h-7 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-50 flex items-center justify-center transition-colors"
-                                  title="เปิดลิงก์ผลงาน"
-                                >
-                                  <ExternalLink className="w-3.5 h-3.5" />
-                                </a>
-                              )}
-
-                              {sub.fileUrl && (
-                                <a
-                                  href={sub.fileUrl}
-                                  download={sub.fileName || "attachment"}
-                                  className="w-7 h-7 rounded-lg text-gray-500 hover:text-emerald-600 hover:bg-emerald-50 flex items-center justify-center transition-colors"
-                                  title="ดาวน์โหลดไฟล์แนบ"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                </a>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-gray-300">-</span>
-                          )}
-                        </td>
-
-                        {/* Score */}
-                        <td className="px-5 py-2.5 text-center">
-                          {sub && sub.score !== null ? (
-                            <span className="font-semibold text-xs sm:text-sm text-emerald-600 font-mono">
-                              {sub.score} / {currentAssignment?.maxScore || 10}
-                            </span>
-                          ) : (
-                            <span className="text-gray-300 font-mono text-xs">-</span>
-                          )}
-                        </td>
-
-                        {/* Action Button */}
-                        <td className="px-5 py-2.5 text-center">
-                          {sub ? (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenGrading(sub)}
-                              className="px-3 py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-medium text-xs transition-colors cursor-pointer"
-                            >
-                              ตรวจงาน
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenGrading(null, student)}
-                              title="ลงคะแนนตรง (กรณีส่งใบงานกระดาษกับครูแล้ว)"
-                              className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-orange-50 text-gray-600 hover:text-orange-700 border border-gray-200 hover:border-orange-300 font-medium text-xs transition-colors cursor-pointer"
-                            >
-                              + ลงคะแนน
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* INSPECTION & GRADING MODAL */}
-      {selectedSubmission && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div
-            className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100 p-6 md:p-8 animate-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-6">
-              <div>
-                <h3 className="font-bold text-gray-900 text-xl font-kanit">
-                  ตรวจงาน: {selectedSubmission.studentName} ({selectedSubmission.studentId})
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  ห้อง {selectedSubmission.classroom} • ส่งเมื่อ{" "}
-                  {selectedSubmission.submittedAt
-                    ? new Date(selectedSubmission.submittedAt).toLocaleString("th-TH")
-                    : "-"}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedSubmission(null)}
-                className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                  )}
+                </tbody>
+              </table>
             </div>
+          </div>
 
-            {/* Submission Content Review */}
-            <div className="space-y-4 mb-6">
-              {/* Artwork Image & Annotation Review */}
-              {(() => {
-                const subImages: string[] = Array.isArray(selectedSubmission.images) && selectedSubmission.images.length > 0
-                  ? selectedSubmission.images
-                  : (selectedSubmission.imageUrl ? [selectedSubmission.imageUrl] : []);
-
-                if (subImages.length === 0) return null;
-
-                const annotatorImages: AnnotatorImage[] = subImages.map((orig, i) => {
-                  const pending = pendingAnnotations[i];
-                  if (pending !== undefined) {
-                    return { originalUrl: orig, currentUrl: pending === null ? orig : pending };
-                  }
-                  const existingAnnotated = Array.isArray(selectedSubmission.annotatedImages) ? selectedSubmission.annotatedImages[i] : null;
-                  return { originalUrl: orig, currentUrl: existingAnnotated || orig };
-                });
-
-                const currentPreviewUrl = annotatorImages[gradingActiveImgIdx]?.currentUrl || subImages[gradingActiveImgIdx] || selectedSubmission.imageUrl;
-                const hasAnnotatedThis = annotatorImages[gradingActiveImgIdx] && annotatorImages[gradingActiveImgIdx].currentUrl !== annotatorImages[gradingActiveImgIdx].originalUrl;
-                const hasPendingThis = pendingAnnotations[gradingActiveImgIdx] !== undefined;
-
-                return (
+          {/* INSPECTION & GRADING MODAL */}
+          {selectedSubmission && (
+            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+              <div
+                className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-100 p-6 md:p-8 animate-in zoom-in-95 duration-200"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-6">
                   <div>
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-2">
-                        <label className="text-xs font-bold text-gray-700 block">
-                          ภาพถ่ายผลงานศิลปะ {subImages.length > 1 ? `(${gradingActiveImgIdx + 1}/${subImages.length})` : ""}
-                        </label>
-                        {hasAnnotatedThis && (
-                          <span className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full border ${hasPendingThis ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-red-50 text-red-700 border-red-200"}`}>
-                            {hasPendingThis ? "✏️ แก้ไขแล้ว (รอคลิกบันทึกคะแนน)" : "✏️ มีลายเส้นตรวจ"}
-                          </span>
+                    <h3 className="font-bold text-gray-900 text-xl font-kanit">
+                      ตรวจงาน: {selectedSubmission.studentName} ({selectedSubmission.studentId})
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      ห้อง {selectedSubmission.classroom} • ส่งเมื่อ{" "}
+                      {selectedSubmission.submittedAt
+                        ? new Date(selectedSubmission.submittedAt).toLocaleString("th-TH")
+                        : "-"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSubmission(null)}
+                    className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Submission Content Review */}
+                <div className="space-y-4 mb-6">
+                  {/* Artwork Image & Annotation Review */}
+                  {(() => {
+                    const subImages: string[] = Array.isArray(selectedSubmission.images) && selectedSubmission.images.length > 0
+                      ? selectedSubmission.images
+                      : (selectedSubmission.imageUrl ? [selectedSubmission.imageUrl] : []);
+
+                    if (subImages.length === 0) return null;
+
+                    const annotatorImages: AnnotatorImage[] = subImages.map((orig, i) => {
+                      const pending = pendingAnnotations[i];
+                      if (pending !== undefined) {
+                        return { originalUrl: orig, currentUrl: pending === null ? orig : pending };
+                      }
+                      const existingAnnotated = Array.isArray(selectedSubmission.annotatedImages) ? selectedSubmission.annotatedImages[i] : null;
+                      return { originalUrl: orig, currentUrl: existingAnnotated || orig };
+                    });
+
+                    const currentPreviewUrl = annotatorImages[gradingActiveImgIdx]?.currentUrl || subImages[gradingActiveImgIdx] || selectedSubmission.imageUrl;
+                    const hasAnnotatedThis = annotatorImages[gradingActiveImgIdx] && annotatorImages[gradingActiveImgIdx].currentUrl !== annotatorImages[gradingActiveImgIdx].originalUrl;
+                    const hasPendingThis = pendingAnnotations[gradingActiveImgIdx] !== undefined;
+
+                    return (
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <div className="flex items-center gap-2">
+                            <label className="text-xs font-bold text-gray-700 block">
+                              ภาพถ่ายผลงานศิลปะ {subImages.length > 1 ? `(${gradingActiveImgIdx + 1}/${subImages.length})` : ""}
+                            </label>
+                            {hasAnnotatedThis && (
+                              <span className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full border ${hasPendingThis ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-red-50 text-red-700 border-red-200"}`}>
+                                {hasPendingThis ? "✏️ แก้ไขแล้ว (รอคลิกบันทึกคะแนน)" : "✏️ มีลายเส้นตรวจ"}
+                              </span>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setIsAnnotating(true)}
+                            className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95"
+                            title="เปิดหน้าจอเขียนตรวจผลงานนักเรียนด้วยปากกาหรือนิ้ว"
+                          >
+                            <PenLine className="w-3.5 h-3.5" />
+                            <span>✏️ เขียนตรวจบนภาพ</span>
+                          </button>
+                        </div>
+
+                        <div
+                          onClick={() => setLightboxImage(currentPreviewUrl)}
+                          className="relative max-h-80 w-full rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 flex items-center justify-center cursor-zoom-in group"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={currentPreviewUrl || ''}
+                            alt="Student submission"
+                            className="max-h-80 object-contain group-hover:scale-105 transition-transform duration-300"
+                          />
+                          <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white font-bold text-xs gap-1.5">
+                            <ImageIcon className="w-4 h-4" /> คลิกเพื่อดูภาพขยายเต็มจอ
+                          </div>
+                        </div>
+
+                        {/* Thumbnail strip for multiple images */}
+                        {subImages.length > 1 && (
+                          <div className="flex items-center gap-2 mt-2.5 overflow-x-auto pb-1">
+                            {subImages.map((_, idx) => {
+                              const thumbUrl = annotatorImages[idx]?.currentUrl || subImages[idx];
+                              const isThumbAnnotated = annotatorImages[idx] && annotatorImages[idx].currentUrl !== annotatorImages[idx].originalUrl;
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => setGradingActiveImgIdx(idx)}
+                                  className={`relative w-12 h-12 rounded-xl overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${gradingActiveImgIdx === idx ? "border-orange-500 ring-2 ring-orange-300" : "border-gray-200 opacity-70 hover:opacity-100"
+                                    }`}
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={thumbUrl} alt={`thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
+                                  {isThumbAnnotated && (
+                                    <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 border border-white" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
                         )}
                       </div>
+                    );
+                  })()}
 
-                      <button
-                        type="button"
-                        onClick={() => setIsAnnotating(true)}
-                        className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95"
-                        title="เปิดหน้าจอเขียนตรวจผลงานนักเรียนด้วยปากกาหรือนิ้ว"
+                  {/* Concept & Technique Description */}
+                  {selectedSubmission.concept && (
+                    <div className="p-4 rounded-2xl bg-orange-50/60 border border-orange-100">
+                      <label className="text-xs font-bold text-orange-900 block mb-1">
+                        💡 แนวคิดผลงานและเทคนิคที่ใช้ (คำอธิบายจากนักเรียน)
+                      </label>
+                      <p className="text-xs sm:text-sm text-gray-800 leading-relaxed font-light">
+                        "{selectedSubmission.concept}"
+                      </p>
+                    </div>
+                  )}
+
+                  {/* External Link */}
+                  {selectedSubmission.externalLink && (
+                    <div className="flex items-center justify-between p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100">
+                      <div className="flex items-center gap-2">
+                        <ExternalLink className="w-4 h-4 text-blue-600" />
+                        <span className="text-xs font-bold text-blue-900">ลิงก์ผลงานภายนอก</span>
+                      </div>
+                      <a
+                        href={selectedSubmission.externalLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 transition-colors cursor-pointer"
                       >
-                        <PenLine className="w-3.5 h-3.5" />
-                        <span>✏️ เขียนตรวจบนภาพ</span>
-                      </button>
+                        เปิดดูผลงาน
+                      </a>
                     </div>
+                  )}
+                </div>
 
-                    <div
-                      onClick={() => setLightboxImage(currentPreviewUrl)}
-                      className="relative max-h-80 w-full rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 flex items-center justify-center cursor-zoom-in group"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={currentPreviewUrl || ''}
-                        alt="Student submission"
-                        className="max-h-80 object-contain group-hover:scale-105 transition-transform duration-300"
+                {/* Grading Form */}
+                <form onSubmit={handleSaveGrade} className="space-y-4 pt-4 border-t border-gray-100">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Score Input */}
+                    <div>
+                      <label className="text-xs font-bold text-gray-700 block mb-1.5">
+                        คะแนนที่ได้ (เต็ม {currentAssignment?.maxScore || 10} คะแนน)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        max={currentAssignment?.maxScore || 10}
+                        required
+                        value={gradingScore}
+                        onChange={(e) => {
+                          setGradingScore(e.target.value);
+                          if (gradingStatus === "pending" && e.target.value !== "") {
+                            setGradingStatus("graded");
+                          }
+                        }}
+                        placeholder={`เช่น 9.5`}
+                        className="w-full h-11 px-4 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-orange-500 outline-none text-sm font-bold text-orange-600"
                       />
-                      <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white font-bold text-xs gap-1.5">
-                        <ImageIcon className="w-4 h-4" /> คลิกเพื่อดูภาพขยายเต็มจอ
-                      </div>
                     </div>
 
-                    {/* Thumbnail strip for multiple images */}
-                    {subImages.length > 1 && (
-                      <div className="flex items-center gap-2 mt-2.5 overflow-x-auto pb-1">
-                        {subImages.map((_, idx) => {
-                          const thumbUrl = annotatorImages[idx]?.currentUrl || subImages[idx];
-                          const isThumbAnnotated = annotatorImages[idx] && annotatorImages[idx].currentUrl !== annotatorImages[idx].originalUrl;
-                          return (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => setGradingActiveImgIdx(idx)}
-                              className={`relative w-12 h-12 rounded-xl overflow-hidden border-2 transition-all cursor-pointer shrink-0 ${
-                                gradingActiveImgIdx === idx ? "border-orange-500 ring-2 ring-orange-300" : "border-gray-200 opacity-70 hover:opacity-100"
-                              }`}
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={thumbUrl} alt={`thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
-                              {isThumbAnnotated && (
-                                <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 border border-white" />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                    {/* Status Dropdown */}
+                    <div>
+                      <label className="text-xs font-bold text-gray-700 block mb-1.5">
+                        สถานะการตรวจ
+                      </label>
+                      <select
+                        value={gradingStatus}
+                        onChange={(e) => setGradingStatus(e.target.value)}
+                        className="w-full h-11 px-3.5 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-orange-500 outline-none text-sm font-semibold"
+                      >
+                        <option value="graded">✅ ตรวจแล้ว (ให้คะแนน)</option>
+                        <option value="resubmit">🔄 ให้ส่งแก้ไขใหม่</option>
+                        <option value="pending">⏳ ยังรอตรวจ</option>
+                      </select>
+                    </div>
                   </div>
-                );
-              })()}
 
-              {/* Concept & Technique Description */}
-              {selectedSubmission.concept && (
-                <div className="p-4 rounded-2xl bg-orange-50/60 border border-orange-100">
-                  <label className="text-xs font-bold text-orange-900 block mb-1">
-                    💡 แนวคิดผลงานและเทคนิคที่ใช้ (คำอธิบายจากนักเรียน)
-                  </label>
-                  <p className="text-xs sm:text-sm text-gray-800 leading-relaxed font-light">
-                    "{selectedSubmission.concept}"
-                  </p>
-                </div>
-              )}
-
-              {/* External Link */}
-              {selectedSubmission.externalLink && (
-                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100">
-                  <div className="flex items-center gap-2">
-                    <ExternalLink className="w-4 h-4 text-blue-600" />
-                    <span className="text-xs font-bold text-blue-900">ลิงก์ผลงานภายนอก</span>
+                  {/* Feedback Textarea */}
+                  <div>
+                    <label className="text-xs font-bold text-gray-700 block mb-1.5">
+                      ข้อเสนอแนะและคำติชมจากครู (Feedback)
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={gradingFeedback}
+                      onChange={(e) => setGradingFeedback(e.target.value)}
+                      placeholder="เช่น ผลงานสวยงาม น้ำหนักแสงเงาชัดเจน พัฒนาเรื่องรายละเอียดด้านหน้าอีกนิดจะสมบูรณ์แบบมาก"
+                      className="w-full p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-orange-500 outline-none text-sm leading-relaxed"
+                    />
                   </div>
-                  <a
-                    href={selectedSubmission.externalLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 transition-colors cursor-pointer"
-                  >
-                    เปิดดูผลงาน
-                  </a>
-                </div>
-              )}
+
+                  {/* Modal Buttons */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-4">
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => {
+                        const msg =
+                          "ภาพถ่ายผลงานยังไม่ชัดเจน / เอียงหรือตัดขอบไม่ครบ กรุณาวางใบงานในที่สว่าง ถ่ายให้ตรงเต็มแผ่น (หรือใช้โหมดดึง 4 มุมให้ตรง) แล้วส่งใหม่อีกครั้งนะครับ/ค่ะ";
+                        setGradingStatus("resubmit");
+                        setGradingFeedback(msg);
+                        saveGradeWithValues("", "resubmit", msg);
+                      }}
+                      className="px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer disabled:opacity-50"
+                      title="ตั้งสถานะเป็น 'ให้ส่งแก้ไขใหม่' พร้อมแจ้งให้ถ่ายภาพใหม่ทันที"
+                    >
+                      📸 ตีกลับ: ภาพไม่ชัด/เอียง ให้ถ่ายใหม่
+                    </button>
+                    <div className="flex items-center gap-3 ml-auto">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setSelectedSubmission(null)}
+                        className="h-11 rounded-xl border-gray-200 text-gray-600"
+                      >
+                        ยกเลิก
+                      </Button>
+                      <Button
+                        type="submit"
+                        disabled={isSaving}
+                        className="h-11 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm shadow-md shadow-orange-500/20"
+                      >
+                        {isSaving ? "กำลังบันทึก..." : "บันทึกคะแนน"}
+                      </Button>
+                    </div>
+                  </div>
+                </form>
+              </div>
             </div>
+          )}
 
-            {/* Grading Form */}
-            <form onSubmit={handleSaveGrade} className="space-y-4 pt-4 border-t border-gray-100">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Score Input */}
-                <div>
-                  <label className="text-xs font-bold text-gray-700 block mb-1.5">
-                    คะแนนที่ได้ (เต็ม {currentAssignment?.maxScore || 10} คะแนน)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    max={currentAssignment?.maxScore || 10}
-                    required
-                    value={gradingScore}
-                    onChange={(e) => {
-                      setGradingScore(e.target.value);
-                      if (gradingStatus === "pending" && e.target.value !== "") {
-                        setGradingStatus("graded");
-                      }
-                    }}
-                    placeholder={`เช่น 9.5`}
-                    className="w-full h-11 px-4 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-orange-500 outline-none text-sm font-bold text-orange-600"
-                  />
-                </div>
+          {/* FULLSCREEN LIGHTBOX FOR ARTWORK */}
+          {lightboxImage && (
+            <div
+              className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer"
+              onClick={() => setLightboxImage(null)}
+            >
+              <button
+                onClick={() => setLightboxImage(null)}
+                className="absolute top-6 right-6 text-white hover:text-red-400 p-3 bg-white/10 rounded-full"
+              >
+                <X className="w-6 h-6" />
+              </button>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={lightboxImage}
+                alt="Zoomed artwork"
+                className="max-w-full max-h-[90vh] object-contain rounded-2xl shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              />
+            </div>
+          )}
 
-                {/* Status Dropdown */}
-                <div>
-                  <label className="text-xs font-bold text-gray-700 block mb-1.5">
-                    สถานะการตรวจ
-                  </label>
-                  <select
-                    value={gradingStatus}
-                    onChange={(e) => setGradingStatus(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-orange-500 outline-none text-sm font-semibold"
-                  >
-                    <option value="graded">✅ ตรวจแล้ว (ให้คะแนน)</option>
-                    <option value="resubmit">🔄 ให้ส่งแก้ไขใหม่</option>
-                    <option value="pending">⏳ ยังรอตรวจ</option>
-                  </select>
-                </div>
-              </div>
+          {/* LINE Auto Reminder Modal for Unsubmitted Students */}
+          {isLineReminderOpen && currentAssignment && (
+            <AssignmentLineReminderModal
+              isOpen={isLineReminderOpen}
+              onClose={() => setIsLineReminderOpen(false)}
+              assignment={currentAssignment}
+              assignments={assignments}
+              classrooms={classrooms}
+              students={students}
+              submissions={submissions}
+              initialClassroom={selectedClassroom || "all"}
+              onSelectAssignment={(a) => setSelectedAssignmentId(a.id)}
+            />
+          )}
 
-              {/* Feedback Textarea */}
-              <div>
-                <label className="text-xs font-bold text-gray-700 block mb-1.5">
-                  ข้อเสนอแนะและคำติชมจากครู (Feedback)
-                </label>
-                <textarea
-                  rows={3}
-                  value={gradingFeedback}
-                  onChange={(e) => setGradingFeedback(e.target.value)}
-                  placeholder="เช่น ผลงานสวยงาม น้ำหนักแสงเงาชัดเจน พัฒนาเรื่องรายละเอียดด้านหน้าอีกนิดจะสมบูรณ์แบบมาก"
-                  className="w-full p-3.5 rounded-xl border border-gray-200 bg-gray-50/50 focus:bg-white focus:border-orange-500 outline-none text-sm leading-relaxed"
-                />
-              </div>
+          {/* FULLSCREEN IMAGE ANNOTATOR MODAL */}
+          {isAnnotating && selectedSubmission && (() => {
+            const subImages: string[] = Array.isArray(selectedSubmission.images) && selectedSubmission.images.length > 0
+              ? selectedSubmission.images
+              : (selectedSubmission.imageUrl ? [selectedSubmission.imageUrl] : []);
+            const annotatorImages: AnnotatorImage[] = subImages.map((orig, i) => {
+              const pending = pendingAnnotations[i];
+              if (pending !== undefined) {
+                return { originalUrl: orig, currentUrl: pending === null ? orig : pending };
+              }
+              const existingAnnotated = Array.isArray(selectedSubmission.annotatedImages) ? selectedSubmission.annotatedImages[i] : null;
+              return { originalUrl: orig, currentUrl: existingAnnotated || orig };
+            });
 
-              {/* Modal Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setSelectedSubmission(null)}
-                  className="h-11 rounded-xl border-gray-200 text-gray-600"
-                >
-                  ยกเลิก
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={isSaving}
-                  className="h-11 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm shadow-md shadow-orange-500/20"
-                >
-                  {isSaving ? "กำลังบันทึก..." : "บันทึกคะแนน"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* FULLSCREEN LIGHTBOX FOR ARTWORK */}
-      {lightboxImage && (
-        <div
-          className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer"
-          onClick={() => setLightboxImage(null)}
-        >
-          <button
-            onClick={() => setLightboxImage(null)}
-            className="absolute top-6 right-6 text-white hover:text-red-400 p-3 bg-white/10 rounded-full"
-          >
-            <X className="w-6 h-6" />
-          </button>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={lightboxImage}
-            alt="Zoomed artwork"
-            className="max-w-full max-h-[90vh] object-contain rounded-2xl shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
-      )}
-
-      {/* LINE Auto Reminder Modal for Unsubmitted Students */}
-      {isLineReminderOpen && currentAssignment && (
-        <AssignmentLineReminderModal
-          isOpen={isLineReminderOpen}
-          onClose={() => setIsLineReminderOpen(false)}
-          assignment={currentAssignment}
-          assignments={assignments}
-          classrooms={classrooms}
-          students={students}
-          submissions={submissions}
-          initialClassroom={selectedClassroom || "all"}
-          onSelectAssignment={(a) => setSelectedAssignmentId(a.id)}
-        />
-      )}
-
-      {/* FULLSCREEN IMAGE ANNOTATOR MODAL */}
-      {isAnnotating && selectedSubmission && (() => {
-        const subImages: string[] = Array.isArray(selectedSubmission.images) && selectedSubmission.images.length > 0
-          ? selectedSubmission.images
-          : (selectedSubmission.imageUrl ? [selectedSubmission.imageUrl] : []);
-        const annotatorImages: AnnotatorImage[] = subImages.map((orig, i) => {
-          const pending = pendingAnnotations[i];
-          if (pending !== undefined) {
-            return { originalUrl: orig, currentUrl: pending === null ? orig : pending };
-          }
-          const existingAnnotated = Array.isArray(selectedSubmission.annotatedImages) ? selectedSubmission.annotatedImages[i] : null;
-          return { originalUrl: orig, currentUrl: existingAnnotated || orig };
-        });
-
-        return (
-          <ImageAnnotator
-            images={annotatorImages}
-            initialIndex={gradingActiveImgIdx}
-            title={`ผลงานของ ${selectedSubmission.studentName} (${selectedSubmission.studentId})`}
-            onDone={(changes) => {
-              setPendingAnnotations((prev) => ({ ...prev, ...changes }));
-              setIsAnnotating(false);
-            }}
-            onCancel={() => setIsAnnotating(false)}
-          />
-        );
-      })()}
+            return (
+              <ImageAnnotator
+                images={annotatorImages}
+                initialIndex={gradingActiveImgIdx}
+                title={`ผลงานของ ${selectedSubmission.studentName} (${selectedSubmission.studentId})`}
+                onDone={(changes) => {
+                  setPendingAnnotations((prev) => ({ ...prev, ...changes }));
+                  setIsAnnotating(false);
+                }}
+                onCancel={() => setIsAnnotating(false)}
+              />
+            );
+          })()}
         </>
       )}
     </div>

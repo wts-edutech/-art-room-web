@@ -228,16 +228,19 @@ export default function ScorebookTab() {
     }
   };
 
-  const handleSaveQuickGrade = async () => {
+  const handleSaveQuickGrade = async (override?: { status?: string; feedback?: string; score?: string }) => {
     if (!quickGradeTarget || isQuickSaving) return;
     setIsQuickSaving(true);
+    const nextScore = override?.score !== undefined ? override.score : quickScore;
+    const nextStatus = override?.status !== undefined ? override.status : quickStatus;
+    const nextFeedback = override?.feedback !== undefined ? override.feedback : quickFeedback;
     try {
       const payload: Record<string, any> = quickSubDetail?.id
         ? {
           id: quickSubDetail.id,
-          score: quickScore,
-          status: quickStatus,
-          feedback: quickFeedback,
+          score: nextScore,
+          status: nextStatus,
+          feedback: nextFeedback,
           imageDataUrl: teacherUploadDataUrl || undefined,
           annotations: Object.keys(quickPendingAnnotations).length > 0 ? quickPendingAnnotations : undefined,
         }
@@ -246,9 +249,9 @@ export default function ScorebookTab() {
           studentId: quickGradeTarget.student.id,
           studentName: quickGradeTarget.student.name,
           classroom: quickGradeTarget.student.classroom || selectedClassroom,
-          score: quickScore,
-          status: quickStatus,
-          feedback: quickFeedback || "ส่งใบงานจริงกับครูผู้สอนแล้ว",
+          score: nextScore,
+          status: nextStatus,
+          feedback: nextFeedback || "ส่งใบงานจริงกับครูผู้สอนแล้ว",
           imageDataUrl: teacherUploadDataUrl || undefined,
         };
 
@@ -1794,22 +1797,40 @@ export default function ScorebookTab() {
                     />
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
                     <button
                       type="button"
-                      onClick={() => setQuickGradeTarget(null)}
-                      className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-xs font-bold cursor-pointer"
-                    >
-                      ยกเลิก
-                    </button>
-                    <button
-                      type="submit"
                       disabled={isQuickSaving}
-                      className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-md shadow-orange-500/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95"
+                      onClick={() => {
+                        const msg =
+                          "ภาพถ่ายผลงานยังไม่ชัดเจน / เอียงหรือตัดขอบไม่ครบ กรุณาวางใบงานในที่สว่าง ถ่ายให้ตรงเต็มแผ่น (หรือใช้โหมดดึง 4 มุมให้ตรง) แล้วส่งใหม่อีกครั้งนะครับ/ค่ะ";
+                        setQuickStatus("resubmit");
+                        setQuickFeedback(msg);
+                        handleSaveQuickGrade({ status: "resubmit", feedback: msg, score: "" });
+                      }}
+                      className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95"
+                      title="ตั้งสถานะเป็น 'ให้ส่งแก้ไข' พร้อมข้อความแจ้งให้ถ่ายใหม่ทันทีใน 1 คลิก"
                     >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>{isQuickSaving ? "กำลังบันทึก..." : "บันทึกคะแนน"}</span>
+                      <span>📸 ตีกลับ: ภาพไม่ชัด/เอียง ให้ถ่ายใหม่</span>
                     </button>
+
+                    <div className="flex items-center gap-2 ml-auto">
+                      <button
+                        type="button"
+                        onClick={() => setQuickGradeTarget(null)}
+                        className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-xs font-bold cursor-pointer"
+                      >
+                        ยกเลิก
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isQuickSaving}
+                        className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-md shadow-orange-500/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>{isQuickSaving ? "กำลังบันทึก..." : "บันทึกคะแนน"}</span>
+                      </button>
+                    </div>
                   </div>
                 </form>
               </>

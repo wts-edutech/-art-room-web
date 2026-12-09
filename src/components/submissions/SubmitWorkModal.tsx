@@ -27,7 +27,8 @@ import {
   Eye,
   ExternalLink
 } from "lucide-react";
-import ImageEditorModal from "@/components/common/ImageEditorModal";
+import ImageEditorModal, { analyzeCanvasQuality, ImageQualityReport } from "@/components/common/ImageEditorModal";
+import GuidedCameraModal from "@/components/common/GuidedCameraModal";
 import { compressImage } from "@/lib/image-compressor";
 import { swalSuccess, swalError, swalWarning, swalToast } from "@/lib/swal";
 
@@ -74,6 +75,8 @@ export default function SubmitWorkModal({
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editorFile, setEditorFile] = useState<File | null>(null);
   const [isAutoOpenedEditor, setIsAutoOpenedEditor] = useState(false);
+  const [isGuidedCameraOpen, setIsGuidedCameraOpen] = useState(false);
+  const [slotQualityReports, setSlotQualityReports] = useState<(ImageQualityReport | null)[]>([null, null, null]);
   const [isAiProcessing, setIsAiProcessing] = useState(false);
   const [isCompressing, setIsCompressing] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<{
@@ -387,6 +390,25 @@ export default function SubmitWorkModal({
         next[targetSlot] = dataUrl;
         return next;
       });
+      // Run automatic image quality check (blur / darkness / low resolution)
+      try {
+        const qImg = new Image();
+        qImg.src = dataUrl;
+        await new Promise((res, rej) => { qImg.onload = res; qImg.onerror = rej; });
+        const qCanvas = document.createElement("canvas");
+        qCanvas.width = qImg.naturalWidth || qImg.width;
+        qCanvas.height = qImg.naturalHeight || qImg.height;
+        const qCtx = qCanvas.getContext("2d");
+        if (qCtx) {
+          qCtx.drawImage(qImg, 0, 0);
+          const report = analyzeCanvasQuality(qCanvas);
+          setSlotQualityReports(prev => {
+            const next = [...prev];
+            next[targetSlot] = report;
+            return next;
+          });
+        }
+      } catch {}
     } catch (err) {
       console.warn("Compression fallback to raw file:", err);
       try {
@@ -1195,6 +1217,47 @@ export default function SubmitWorkModal({
                   </button>
                 </div>
 
+                {/* Quality Check Warning Banner (if blurry / dark / low-res) */}
+                {slotQualityReports[activeSlot] && slotQualityReports[activeSlot]!.warnings.length > 0 && (
+                  <div className="p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-2 animate-in fade-in">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <p className="font-bold text-amber-900">คำแนะนำเรื่องคุณภาพภาพถ่าย:</p>
+                        <ul className="list-disc list-inside text-[11px] text-amber-800 space-y-0.5">
+                          {slotQualityReports[activeSlot]!.warnings.map((w, wi) => (
+                            <li key={wi}>{w}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pl-6">
+                      <button
+                        type="button"
+                        onClick={handleAiAutoEnhance}
+                        disabled={isAiProcessing}
+                        className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        ✨ AI ปรับสว่าง/คมชัด
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleOpenEditor}
+                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold cursor-pointer"
+                      >
+                        📐 ดึง 4 มุม / ครอปใหม่
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsGuidedCameraOpen(true)}
+                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer"
+                      >
+                        📷 ถ่ายใหม่ให้ชัด
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Action Bar for AI Enhance, Crop, Rotate, Change, and Delete */}
                 <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-gray-50 border border-gray-200">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1235,9 +1298,9 @@ export default function SubmitWorkModal({
                   <div className="flex flex-wrap items-center gap-2 ml-auto">
                     <button
                       type="button"
-                      onClick={() => cameraInputRef.current?.click()}
+                      onClick={() => setIsGuidedCameraOpen(true)}
                       className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-white hover:bg-gray-100 text-gray-700 font-semibold text-xs border border-gray-200 shadow-2xs transition-all cursor-pointer"
-                      title="ถ่ายภาพใหม่ด้วยกล้องมือถือ"
+                      title="เปิดกล้องมีกรอบ A4 ถ่ายภาพใหม่"
                     >
                       <Camera className="w-3.5 h-3.5 text-red-500" />
                       <span>ถ่ายใหม่</span>
@@ -1268,7 +1331,7 @@ export default function SubmitWorkModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => cameraInputRef.current?.click()}
+                    onClick={() => setIsGuidedCameraOpen(true)}
                     className="flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-gradient-to-r from-red-600 via-rose-600 to-pink-600 hover:opacity-95 text-white rounded-2xl font-bold text-xs sm:text-sm shadow-sm active:scale-95 transition-all cursor-pointer"
                   >
                     <Camera className="w-5 h-5 shrink-0" />
@@ -1392,6 +1455,18 @@ export default function SubmitWorkModal({
           </div>
         </form>
       </div>
+
+      {/* Guided A4 Camera Modal */}
+      <GuidedCameraModal
+        isOpen={isGuidedCameraOpen}
+        onClose={() => setIsGuidedCameraOpen(false)}
+        onCapture={(capturedFile) => {
+          setIsGuidedCameraOpen(false);
+          openCropperForNewUpload(capturedFile);
+        }}
+        onFallbackNativeCamera={() => cameraInputRef.current?.click()}
+        slotLabel={activeSlot === 0 ? "ผลงานหลัก" : activeSlot === 1 ? "รายละเอียด" : "ขั้นตอน"}
+      />
 
       {/* Shared Image Editor & Smart Desk-Trimming Cropper Modal */}
       {isEditorOpen && (
