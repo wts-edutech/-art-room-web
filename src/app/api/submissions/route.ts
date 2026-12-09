@@ -9,6 +9,18 @@ import { sendSubmissionNotification } from '@/lib/email-notifier';
 import { offloadDataUrl, offloadDataUrls } from '@/lib/r2-storage';
 import { buildAnnotatedUrls, parseStringArray } from '@/lib/submission-annotations';
 
+// Helper to validate submission image URL / non-empty data URL
+function isValidSubmissionImage(item: unknown): item is string {
+  if (typeof item !== 'string') return false;
+  const trimmed = item.trim();
+  if (!trimmed || trimmed.includes('/api/submissions/image')) return false;
+  if (trimmed.startsWith('data:')) {
+    const commaIdx = trimmed.indexOf(',');
+    return commaIdx > 0 && trimmed.slice(commaIdx + 1).trim().length > 10;
+  }
+  return trimmed.startsWith('http') || trimmed.startsWith('/') || trimmed.startsWith('r2:');
+}
+
 // Helper to safely parse images whether raw array, single-stringified, or double-stringified JSON
 function parseImageArray(raw: any): string[] {
   if (!raw) return [];
@@ -257,22 +269,13 @@ export async function POST(request: Request) {
     if (imageUrls.length === 0 && body.images) {
       const parsed = parseImageArray(body.images);
       for (const item of parsed) {
-        if (
-          typeof item === 'string' &&
-          !item.includes('/api/submissions/image') &&
-          (item.startsWith('data:') || item.startsWith('http') || item.startsWith('/') || item.startsWith('r2:'))
-        ) {
+        if (isValidSubmissionImage(item)) {
           imageUrls.push(item);
         }
       }
     }
 
-    if (
-      imageUrls.length === 0 &&
-      imageUrl &&
-      !imageUrl.includes('/api/submissions/image') &&
-      (imageUrl.startsWith('data:') || imageUrl.startsWith('http') || imageUrl.startsWith('/') || imageUrl.startsWith('r2:'))
-    ) {
+    if (imageUrls.length === 0 && isValidSubmissionImage(imageUrl)) {
       imageUrls.push(imageUrl);
     }
     // Limit to max 3 images for stability and storage safety

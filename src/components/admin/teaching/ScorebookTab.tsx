@@ -155,6 +155,7 @@ export default function ScorebookTab() {
   const [isQuickAnnotating, setIsQuickAnnotating] = useState(false);
   const [quickPendingAnnotations, setQuickPendingAnnotations] = useState<Record<number, string | null>>({});
   const [quickActiveImgIdx, setQuickActiveImgIdx] = useState(0);
+  const [quickImgLoadError, setQuickImgLoadError] = useState(false);
   const [teacherUploadDataUrl, setTeacherUploadDataUrl] = useState<string>("");
 
   const openQuickGradeModal = async (student: StudentRow, assignment: AssignmentCol) => {
@@ -176,6 +177,7 @@ export default function ScorebookTab() {
     setQuickFeedback("");
     setQuickPendingAnnotations({});
     setQuickActiveImgIdx(0);
+    setQuickImgLoadError(false);
     setTeacherUploadDataUrl("");
     setQuickSubDetail(null);
     setLoadingQuickSub(true);
@@ -1635,13 +1637,42 @@ export default function ScorebookTab() {
                                 </button>
                               </div>
 
-                              <div className="rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 max-h-80 flex items-center justify-center">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={currentPreview}
-                                  alt="ผลงานนักเรียน"
-                                  className="max-h-80 w-auto object-contain"
-                                />
+                                <div className="rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 max-h-80 flex items-center justify-center">
+                                {teacherUploadDataUrl ? (
+                                  /* eslint-disable-next-line @next/next/no-img-element */
+                                  <img
+                                    src={teacherUploadDataUrl}
+                                    alt="ภาพที่ครูแนบใหม่"
+                                    className="max-h-80 w-auto object-contain"
+                                  />
+                                ) : quickImgLoadError ? (
+                                  <div className="p-5 text-center space-y-2.5 w-full bg-rose-50/70">
+                                    <div className="text-xs font-bold text-rose-700">
+                                      ⚠️ ไม่สามารถแสดงภาพผลงานได้ (ไฟล์ภาพอาจอัปโหลดไม่สมบูรณ์หรือเสียหาย)
+                                    </div>
+                                    <p className="text-[11px] text-rose-600/90">
+                                      ครูสามารถเปลี่ยนสถานะเป็น &quot;ให้ส่งแก้ไข&quot; หรือแนบรูปใบงานแทนให้นักเรียนได้ด้านล่าง
+                                    </p>
+                                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-100/60 text-rose-800 border border-rose-300 font-bold text-xs cursor-pointer transition-colors">
+                                      <Upload className="w-3.5 h-3.5 text-orange-600" />
+                                      <span>แนบรูปใบงานแทน (ไม่บังคับ)</span>
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleTeacherPickImage}
+                                        className="hidden"
+                                      />
+                                    </label>
+                                  </div>
+                                ) : (
+                                  /* eslint-disable-next-line @next/next/no-img-element */
+                                  <img
+                                    src={currentPreview}
+                                    alt="ผลงานนักเรียน"
+                                    onError={() => setQuickImgLoadError(true)}
+                                    className="max-h-80 w-auto object-contain"
+                                  />
+                                )}
                               </div>
 
                               {subImages.length > 1 && (
@@ -1650,7 +1681,10 @@ export default function ScorebookTab() {
                                     <button
                                       key={idx}
                                       type="button"
-                                      onClick={() => setQuickActiveImgIdx(idx)}
+                                      onClick={() => {
+                                        setQuickActiveImgIdx(idx);
+                                        setQuickImgLoadError(false);
+                                      }}
                                       className={`w-12 h-12 rounded-xl overflow-hidden border-2 cursor-pointer shrink-0 ${quickActiveImgIdx === idx ? "border-orange-500" : "border-gray-200 opacity-70"
                                         }`}
                                     >
