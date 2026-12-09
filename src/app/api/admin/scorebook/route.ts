@@ -62,6 +62,7 @@ export async function GET(request: Request) {
           classroom: submissions.classroom,
           score: submissions.score,
           status: submissions.status,
+          feedback: submissions.feedback,
           submittedAt: submissions.submittedAt,
         })
         .from(submissions)
@@ -130,6 +131,7 @@ export async function GET(request: Request) {
           classroom: submissions.classroom,
           score: submissions.score,
           status: submissions.status,
+          feedback: submissions.feedback,
           submittedAt: submissions.submittedAt,
         })
         .from(submissions)

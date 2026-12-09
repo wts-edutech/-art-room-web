@@ -8,6 +8,7 @@ import GuestBlockModal from "@/components/modals/GuestBlockModal";
 import SubmitWorkModal from "@/components/submissions/SubmitWorkModal";
 import { performGlobalLogout, syncAuthWithServer } from "@/lib/client-auth";
 import { swalToast } from "@/lib/swal";
+import { parsePhotoIssuesFromFeedback } from "@/lib/photo-issues";
 import { 
   User, 
   Calendar, 
@@ -733,15 +734,28 @@ export default function SubmissionsPage() {
                       .filter((a) => subMap.get(a.id)?.status === "resubmit")
                       .map((ass) => {
                         const s = subMap.get(ass.id);
+                        const parsed = parsePhotoIssuesFromFeedback(s?.feedback);
                         return (
                           <div
                             key={ass.id}
                             className="bg-white/95 rounded-xl border border-rose-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                           >
-                            <div className="min-w-0">
+                            <div className="min-w-0 space-y-1">
                               <p className="text-xs font-bold text-gray-900 truncate">{ass.title}</p>
-                              <p className="text-[11px] text-rose-700 mt-0.5 leading-relaxed">
-                                💬 ครูแนะนำ: &quot;{s?.feedback || "กรุณาถ่ายภาพผลงานให้ชัดเจนและส่งใหม่อีกครั้ง"}&quot;
+                              {parsed.hasPhotoIssue && (
+                                <div className="flex flex-wrap gap-1">
+                                  {parsed.issueLabels.map((lbl, li) => (
+                                    <span
+                                      key={li}
+                                      className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 border border-rose-200 text-[10.5px] font-semibold"
+                                    >
+                                      แจ้งเรื่องภาพถ่าย: {lbl}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                              <p className="text-[11px] text-rose-700 leading-relaxed">
+                                ข้อเสนอแนะจากครู: &quot;{parsed.cleanComment || "กรุณาถ่ายภาพผลงานให้ตั้งตรงชัดเจนและส่งใหม่อีกครั้ง"}&quot;
                               </p>
                             </div>
                             <button
@@ -758,6 +772,59 @@ export default function SubmissionsPage() {
                   </div>
                 </div>
               )}
+
+              {/* PHOTO QUALITY ADVISORY BANNER (กรณีครูให้คะแนนแล้ว แต่แนบคำเตือนเรื่องการถ่ายภาพ) */}
+              {(() => {
+                const gradedPhotoWarnList = assignments.filter((a) => {
+                  const s = subMap.get(a.id);
+                  return s && s.status !== "resubmit" && parsePhotoIssuesFromFeedback(s.feedback).hasPhotoIssue;
+                });
+                if (gradedPhotoWarnList.length === 0) return null;
+                return (
+                  <div className="rounded-2xl bg-amber-50/90 border border-amber-300 p-4 sm:p-5 shadow-2xs space-y-2.5 animate-in fade-in">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0">
+                        <Camera className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-xs sm:text-sm font-bold font-kanit text-amber-950">
+                          ข้อสังเกตเรื่องการถ่ายภาพส่งงานจากผู้สอน ({gradedPhotoWarnList.length} ชิ้นงาน)
+                        </h3>
+                        <p className="text-[11px] text-amber-800 mt-0.5">
+                          คุณครูตรวจให้คะแนนแล้ว แต่ฝากข้อสังเกตเรื่องคุณภาพภาพถ่ายเพื่อให้นำไปปรับปรุงในงานถัดไป
+                        </p>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      {gradedPhotoWarnList.map((ass) => {
+                        const s = subMap.get(ass.id);
+                        const parsed = parsePhotoIssuesFromFeedback(s?.feedback);
+                        return (
+                          <div
+                            key={ass.id}
+                            className="bg-white rounded-xl border border-amber-200 px-3 py-2 text-xs text-slate-800 space-y-1"
+                          >
+                            <div className="font-bold text-slate-900">{ass.title}</div>
+                            <div className="flex flex-wrap gap-1">
+                              {parsed.issueLabels.map((lbl, li) => (
+                                <span
+                                  key={li}
+                                  className="px-2 py-0.5 rounded-md bg-amber-100/80 text-amber-900 border border-amber-300/70 text-[10.5px] font-semibold"
+                                >
+                                  {lbl}
+                                </span>
+                              ))}
+                            </div>
+                            {parsed.cleanComment && (
+                              <p className="text-[11px] text-slate-600">หมายเหตุ: {parsed.cleanComment}</p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* PROGRESS & SCORE SUMMARY CARDS (ความคืบหน้า & คะแนนรวมกิจกรรมใบงาน) */}
               {totalCount > 0 && (
@@ -1311,15 +1378,48 @@ export default function SubmissionsPage() {
                           )}
 
                           {/* Teacher Resubmit Instruction */}
-                          {isNeedsResubmit && (
-                            <div className="p-3 rounded-xl bg-rose-100/70 border border-rose-200 text-xs text-rose-900 space-y-1 mb-4">
-                              <div className="flex items-center gap-1.5 font-bold text-rose-800">
-                                <AlertCircle className="w-4 h-4 text-rose-600" />
-                                <span>ครูแจ้งให้ส่งแก้ไขชิ้นงานนี้:</span>
+                          {isNeedsResubmit && (() => {
+                            const parsed = parsePhotoIssuesFromFeedback(sub?.feedback);
+                            return (
+                              <div className="p-3 rounded-xl bg-rose-100/70 border border-rose-200 text-xs text-rose-900 space-y-1.5 mb-4">
+                                <div className="flex items-center gap-1.5 font-bold text-rose-800">
+                                  <AlertCircle className="w-4 h-4 text-rose-600" />
+                                  <span>ครูแจ้งให้ส่งแก้ไขชิ้นงานนี้:</span>
+                                </div>
+                                {parsed.hasPhotoIssue && (
+                                  <div className="flex flex-wrap gap-1 pl-5">
+                                    {parsed.issueLabels.map((lbl, li) => (
+                                      <span key={li} className="px-2 py-0.5 rounded-md bg-white text-rose-800 border border-rose-300 text-[10.5px] font-semibold">
+                                        {lbl}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                                <p className="font-light italic pl-5">&quot;{parsed.cleanComment || "กรุณาปรับปรุงภาพถ่ายชิ้นงานแล้วส่งใหม่"}&quot;</p>
                               </div>
-                              <p className="font-light italic pl-5">&quot;{sub?.feedback || "กรุณาปรับปรุงชิ้นงานแล้วส่งภาพใหม่"}&quot;</p>
-                            </div>
-                          )}
+                            );
+                          })()}
+
+                          {/* Teacher Photo Advisory on Graded Item */}
+                          {!isNeedsResubmit && sub?.feedback && (() => {
+                            const parsed = parsePhotoIssuesFromFeedback(sub.feedback);
+                            if (!parsed.hasPhotoIssue) return null;
+                            return (
+                              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-1.5 mb-4">
+                                <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                                  <Camera className="w-4 h-4 text-amber-700" />
+                                  <span>ข้อสังเกตเรื่องการถ่ายภาพจากผู้สอน:</span>
+                                </div>
+                                <div className="flex flex-wrap gap-1 pl-5">
+                                  {parsed.issueLabels.map((lbl, li) => (
+                                    <span key={li} className="px-2 py-0.5 rounded-md bg-white text-amber-900 border border-amber-300 text-[10.5px] font-semibold">
+                                      {lbl}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })()}
 
                           {/* ── BIG CTA SECTION ── */}
                           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">

@@ -26,11 +26,17 @@ import {
   ListOrdered,
   Palette,
   MessageCircle,
-  PenLine
+  PenLine,
+  Camera
 } from "lucide-react";
 import ImageAnnotator, { AnnotatorImage } from "@/components/submissions/ImageAnnotator";
 import StudentPortfolioCompiler from "./StudentPortfolioCompiler";
 import AssignmentLineReminderModal from "./AssignmentLineReminderModal";
+import {
+  PHOTO_ISSUE_OPTIONS,
+  parsePhotoIssuesFromFeedback,
+  composeFeedbackWithPhotoIssues,
+} from "@/lib/photo-issues";
 
 export default function GradingTab({ preselectedAssignmentId }: { preselectedAssignmentId?: string }) {
   const [gradingMode, setGradingMode] = useState<"assignment" | "individual">("assignment");
@@ -60,6 +66,8 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
   const [isAnnotating, setIsAnnotating] = useState(false);
   const [pendingAnnotations, setPendingAnnotations] = useState<Record<number, string | null>>({});
   const [gradingActiveImgIdx, setGradingActiveImgIdx] = useState(0);
+  const [gradingPhotoIssueIds, setGradingPhotoIssueIds] = useState<string[]>([]);
+  const [gradingViewRotation, setGradingViewRotation] = useState<number>(0);
   const initialLoadedAssIdRef = useRef<string | null>(null);
 
   const fetchInitialData = async () => {
@@ -334,9 +342,12 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
   // Open Grading Modal (supports both online submissions and direct paper-worksheet grading by teacher)
   const handleOpenGrading = (sub: any, fallbackStudent?: any) => {
     if (sub) {
+      const parsed = parsePhotoIssuesFromFeedback(sub.feedback || "");
       setSelectedSubmission(sub);
       setGradingScore(sub.score !== null && sub.score !== undefined ? String(sub.score) : "");
-      setGradingFeedback(sub.feedback || "");
+      setGradingFeedback(parsed.cleanComment);
+      setGradingPhotoIssueIds(parsed.selectedIds);
+      setGradingViewRotation(0);
       setGradingStatus(sub.status === "resubmit" ? "resubmit" : "graded");
       setPendingAnnotations({});
       setGradingActiveImgIdx(0);
@@ -353,6 +364,8 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
       });
       setGradingScore(String(currentAssignment.maxScore || 10));
       setGradingFeedback("ส่งใบงานจริงกับครูผู้สอนแล้ว");
+      setGradingPhotoIssueIds([]);
+      setGradingViewRotation(0);
       setGradingStatus("graded");
       setPendingAnnotations({});
       setGradingActiveImgIdx(0);
@@ -361,8 +374,21 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
   };
 
   // Submit Grade
-  const saveGradeWithValues = async (scoreVal: string, statusVal: string, feedbackVal: string) => {
+  const saveGradeWithValues = async (
+    scoreVal: string,
+    statusVal: string,
+    rawComment: string,
+    issueIds: string[] = gradingPhotoIssueIds
+  ) => {
     if (!selectedSubmission) return;
+
+    const feedbackVal = composeFeedbackWithPhotoIssues(
+      issueIds,
+      rawComment,
+      statusVal === "resubmit"
+        ? "กรุณาจัดวางชิ้นงานในบริเวณที่มีแสงสว่างเพียงพอ ถ่ายภาพให้ตั้งตรงเต็มแผ่น และส่งเข้าระบบใหม่อีกครั้ง"
+        : "โปรดระมัดระวังเรื่องการจัดวางและหมุนภาพถ่ายให้ตั้งตรงชัดเจนในการส่งงานครั้งถัดไป"
+    );
 
     setIsSaving(true);
     try {
@@ -1120,26 +1146,37 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
                             )}
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => setIsAnnotating(true)}
-                            className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95"
-                            title="เปิดหน้าจอเขียนตรวจผลงานนักเรียนด้วยปากกาหรือนิ้ว"
-                          >
-                            <PenLine className="w-3.5 h-3.5" />
-                            <span>✏️ เขียนตรวจบนภาพ</span>
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setGradingViewRotation((r) => (r + 90) % 360)}
+                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold text-xs flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <RotateCw className="w-3.5 h-3.5" />
+                              <span>หมุนดูภาพ 90°</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setIsAnnotating(true)}
+                              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                              title="เปิดหน้าจอเขียนตรวจผลงานนักเรียนด้วยปากกาหรือนิ้ว"
+                            >
+                              <PenLine className="w-3.5 h-3.5" />
+                              <span>ตรวจและเขียนหมายเหตุบนภาพ</span>
+                            </button>
+                          </div>
                         </div>
 
                         <div
                           onClick={() => setLightboxImage(currentPreviewUrl)}
-                          className="relative max-h-80 w-full rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 flex items-center justify-center cursor-zoom-in group"
+                          className="relative min-h-[200px] max-h-80 w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center cursor-zoom-in group p-2"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={currentPreviewUrl || ''}
                             alt="Student submission"
-                            className="max-h-80 object-contain group-hover:scale-105 transition-transform duration-300"
+                            className="max-h-76 object-contain transition-transform duration-200"
+                            style={{ transform: gradingViewRotation ? `rotate(${gradingViewRotation}deg)` : undefined }}
                           />
                           <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white font-bold text-xs gap-1.5">
                             <ImageIcon className="w-4 h-4" /> คลิกเพื่อดูภาพขยายเต็มจอ
@@ -1248,6 +1285,52 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
                     </div>
                   </div>
 
+                  {/* Formal Photo Issue Notification Checklist */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                        <Camera className="w-3.5 h-3.5 text-slate-600" />
+                        <span>แจ้งเตือนคุณภาพการถ่ายภาพ (เลือกสาเหตุเพื่อแจ้งนักเรียน)</span>
+                      </span>
+                      {gradingPhotoIssueIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setGradingPhotoIssueIds([])}
+                          className="text-[11px] font-medium text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                        >
+                          ล้างตัวเลือก ({gradingPhotoIssueIds.length})
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {PHOTO_ISSUE_OPTIONS.map((opt) => {
+                        const checked = gradingPhotoIssueIds.includes(opt.id);
+                        return (
+                          <label
+                            key={opt.id}
+                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer select-none transition-colors ${
+                              checked
+                                ? "bg-amber-50 border-amber-400 text-amber-950 font-semibold"
+                                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setGradingPhotoIssueIds((prev) =>
+                                  prev.includes(opt.id) ? prev.filter((x) => x !== opt.id) : [...prev, opt.id]
+                                )
+                              }
+                              className="w-3.5 h-3.5 rounded accent-slate-800 cursor-pointer shrink-0"
+                            />
+                            <span className="truncate">{opt.shortLabel}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   {/* Feedback Textarea */}
                   <div>
                     <label className="text-xs font-bold text-gray-700 block mb-1.5">
@@ -1268,16 +1351,16 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
                       type="button"
                       disabled={isSaving}
                       onClick={() => {
-                        const msg =
-                          "ภาพถ่ายผลงานยังไม่ชัดเจนหรืออยู่ในมุมเอียง กรุณาจัดวางชิ้นงานในบริเวณที่มีแสงสว่างเพียงพอ ถ่ายภาพให้ตรงเต็มแผ่น และส่งเข้าระบบใหม่อีกครั้ง";
+                        const chosenIds =
+                          gradingPhotoIssueIds.length > 0 ? gradingPhotoIssueIds : ["rotated", "tilted"];
+                        setGradingPhotoIssueIds(chosenIds);
                         setGradingStatus("resubmit");
-                        setGradingFeedback(msg);
-                        saveGradeWithValues("", "resubmit", msg);
+                        saveGradeWithValues("", "resubmit", gradingFeedback, chosenIds);
                       }}
                       className="px-3.5 py-2.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
-                      title="ตั้งสถานะเป็นส่งกลับเพื่อแก้ไข พร้อมข้อความแจ้งให้ถ่ายภาพใหม่"
+                      title="ตั้งสถานะเป็นส่งกลับเพื่อแก้ไขตามสาเหตุการถ่ายภาพที่เลือก"
                     >
-                      ส่งกลับแก้ไข (ภาพไม่ชัด/เอียง)
+                      ส่งกลับให้ถ่ายใหม่{gradingPhotoIssueIds.length > 0 ? ` (${gradingPhotoIssueIds.length} สาเหตุ)` : ""}
                     </button>
                     <div className="flex items-center gap-3 ml-auto">
                       <Button

@@ -77,6 +77,8 @@ export default function SubmitWorkModal({
   const [isAutoOpenedEditor, setIsAutoOpenedEditor] = useState(false);
   const [isGuidedCameraOpen, setIsGuidedCameraOpen] = useState(false);
   const [slotQualityReports, setSlotQualityReports] = useState<(ImageQualityReport | null)[]>([null, null, null]);
+  const [slotIsLandscape, setSlotIsLandscape] = useState<boolean[]>([false, false, false]);
+  const [photoConfirmed, setPhotoConfirmed] = useState<boolean>(false);
   const [isAiProcessing, setIsAiProcessing] = useState(false);
   const [isCompressing, setIsCompressing] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<{
@@ -265,6 +267,11 @@ export default function SubmitWorkModal({
                   next[activeSlot] = dataUrl;
                   return next;
                 });
+                setSlotIsLandscape(prev => {
+                  const next = [...prev];
+                  next[activeSlot] = canvas.width > canvas.height * 1.08;
+                  return next;
+                });
                 setAiSuccessMessage(`✨ AI ปรับแสงและสีสันของภาพช่องที่ ${activeSlot + 1} สวยงามขึ้นแล้ว!`);
                 swalToast(`AI ปรับแสงและสีสันภาพช่องที่ ${activeSlot + 1} เรียบร้อยแล้ว`, "success");
                 setTimeout(() => setAiSuccessMessage(""), 4000);
@@ -326,6 +333,11 @@ export default function SubmitWorkModal({
                 setImagePreviews(prev => {
                   const next = [...prev];
                   next[activeSlot] = dataUrl;
+                  return next;
+                });
+                setSlotIsLandscape(prev => {
+                  const next = [...prev];
+                  next[activeSlot] = canvas.width > canvas.height * 1.08;
                   return next;
                 });
               };
@@ -398,6 +410,11 @@ export default function SubmitWorkModal({
         const qCanvas = document.createElement("canvas");
         qCanvas.width = qImg.naturalWidth || qImg.width;
         qCanvas.height = qImg.naturalHeight || qImg.height;
+        setSlotIsLandscape(prev => {
+          const next = [...prev];
+          next[targetSlot] = qCanvas.width > qCanvas.height * 1.08;
+          return next;
+        });
         const qCtx = qCanvas.getContext("2d");
         if (qCtx) {
           qCtx.drawImage(qImg, 0, 0);
@@ -498,6 +515,13 @@ export default function SubmitWorkModal({
       const msg = "กรุณาแนบภาพผลงานศิลปะ หรือลิงก์ผลงาน (Canva/Drive) อย่างน้อย 1 อย่าง";
       setErrorMsg(msg);
       swalWarning("กรุณาแนบผลงาน", msg);
+      return;
+    }
+
+    if (hasAnyImage && !photoConfirmed) {
+      const msg = "กรุณาติ๊กยืนยันว่าตรวจสอบแนวตั้ง-แนวนอนและความชัดเจนของภาพถ่ายเรียบร้อยแล้วก่อนกดส่งงาน";
+      setErrorMsg(msg);
+      swalWarning("กรุณาตรวจสอบภาพถ่ายก่อนส่ง", msg);
       return;
     }
 
@@ -1217,6 +1241,27 @@ export default function SubmitWorkModal({
                   </button>
                 </div>
 
+                {/* Landscape / Sideways Orientation Check Notice */}
+                {slotIsLandscape[activeSlot] && (
+                  <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-950 text-xs flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <p className="font-bold text-blue-900">ตรวจสอบทิศทางภาพ (แนวนอน / ตะแคงข้าง)</p>
+                      <p className="text-[11px] text-blue-800">
+                        หากชิ้นงานจริงเป็นแนวตั้ง กรุณากดหมุนภาพให้ตัวหนังสือตั้งตรงก่อนส่งครู
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isAiProcessing}
+                      onClick={handleQuickRotate}
+                      className="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      <RotateCw className={`w-3.5 h-3.5 ${isAiProcessing ? "animate-spin" : ""}`} />
+                      <span>หมุนภาพให้ตั้งตรง 90°</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Quality Check Warning Banner (if blurry / dark / low-res) */}
                 {slotQualityReports[activeSlot] && slotQualityReports[activeSlot]!.warnings.length > 0 && (
                   <div className="p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-2 animate-in fade-in">
@@ -1439,6 +1484,30 @@ export default function SubmitWorkModal({
               className="w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
             />
           </div>
+
+          {/* Pre-Submit Photo Standard Confirmation */}
+          {(imagePreviews.some(Boolean) || imageFiles.some(Boolean)) && (
+            <label
+              className={`flex items-start gap-2.5 p-3.5 rounded-xl border text-xs cursor-pointer select-none transition-colors ${
+                photoConfirmed
+                  ? "bg-emerald-50/70 border-emerald-300 text-emerald-950"
+                  : "bg-amber-50/70 border-amber-300 text-amber-950"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={photoConfirmed}
+                onChange={(e) => {
+                  setPhotoConfirmed(e.target.checked);
+                  if (e.target.checked) setErrorMsg("");
+                }}
+                className="w-4 h-4 mt-0.5 rounded accent-emerald-600 cursor-pointer shrink-0"
+              />
+              <span className="leading-relaxed font-medium">
+                ข้าพเจ้าตรวจสอบแล้วว่า <b>ภาพถ่ายตั้งตรง (ไม่ตะแคงหรือกลับหัว)</b> เห็นใบงานครบเต็มแผ่น ไม่ติดสิ่งของบดบัง และอ่านชื่อ-เลขที่ได้ชัดเจน
+              </span>
+            </label>
+          )}
 
           {/* Sticky Submit Button Bar — Always visible on mobile without scrolling! */}
           <div className="sticky -bottom-4 sm:-bottom-8 -mx-4 sm:-mx-8 px-4 sm:px-8 py-3.5 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-6px_20px_rgba(0,0,0,0.06)] z-20 flex items-center gap-3">

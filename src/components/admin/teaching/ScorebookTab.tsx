@@ -7,6 +7,11 @@ import ImageAnnotator, { AnnotatorImage } from "@/components/submissions/ImageAn
 import { compressImage } from "@/lib/image-compressor";
 import { swalToast, swalWarning, swalError } from "@/lib/swal";
 import {
+  PHOTO_ISSUE_OPTIONS,
+  parsePhotoIssuesFromFeedback,
+  composeFeedbackWithPhotoIssues,
+} from "@/lib/photo-issues";
+import {
   Table2,
   Download,
   Upload,
@@ -31,6 +36,8 @@ import {
   Save,
   ExternalLink,
   RotateCcw,
+  RotateCw,
+  Camera,
   ArrowRight,
 } from "lucide-react";
 
@@ -72,6 +79,7 @@ interface SubmissionItem {
   classroom: string;
   score: number | null;
   status: string | null;
+  feedback?: string | null;
   isLate: boolean | null;
   submittedAt: string | null;
 }
@@ -158,6 +166,8 @@ export default function ScorebookTab() {
   const [quickPendingAnnotations, setQuickPendingAnnotations] = useState<Record<number, string | null>>({});
   const [quickActiveImgIdx, setQuickActiveImgIdx] = useState(0);
   const [quickImgLoadError, setQuickImgLoadError] = useState(false);
+  const [quickPhotoIssueIds, setQuickPhotoIssueIds] = useState<string[]>([]);
+  const [quickViewRotation, setQuickViewRotation] = useState<number>(0);
   const [teacherUploadDataUrl, setTeacherUploadDataUrl] = useState<string>("");
 
   const openQuickGradeModal = async (student: StudentRow, assignment: AssignmentCol) => {
@@ -177,6 +187,8 @@ export default function ScorebookTab() {
     );
     setQuickStatus(lightSub?.status === "resubmit" ? "resubmit" : "graded");
     setQuickFeedback("");
+    setQuickPhotoIssueIds([]);
+    setQuickViewRotation(0);
     setQuickPendingAnnotations({});
     setQuickActiveImgIdx(0);
     setQuickImgLoadError(false);
@@ -198,7 +210,9 @@ export default function ScorebookTab() {
             setQuickScore(String(found.score));
           }
           if (found.feedback) {
-            setQuickFeedback(found.feedback);
+            const parsed = parsePhotoIssuesFromFeedback(found.feedback);
+            setQuickPhotoIssueIds(parsed.selectedIds);
+            setQuickFeedback(parsed.cleanComment);
           }
         }
       }
@@ -253,13 +267,27 @@ export default function ScorebookTab() {
     return null;
   };
 
-  const handleSaveQuickGrade = async (override?: { status?: string; feedback?: string; score?: string; goNext?: boolean }) => {
+  const handleSaveQuickGrade = async (override?: {
+    status?: string;
+    feedback?: string;
+    score?: string;
+    photoIssueIds?: string[];
+    goNext?: boolean;
+  }) => {
     if (!quickGradeTarget || isQuickSaving) return;
     setIsQuickSaving(true);
     const currentTarget = quickGradeTarget;
     const nextScore = override?.score !== undefined ? override.score : quickScore;
     const nextStatus = override?.status !== undefined ? override.status : quickStatus;
-    const nextFeedback = override?.feedback !== undefined ? override.feedback : quickFeedback;
+    const rawComment = override?.feedback !== undefined ? override.feedback : quickFeedback;
+    const issueIds = override?.photoIssueIds !== undefined ? override.photoIssueIds : quickPhotoIssueIds;
+    const nextFeedback = composeFeedbackWithPhotoIssues(
+      issueIds,
+      rawComment,
+      nextStatus === "resubmit"
+        ? "กรุณาจัดวางชิ้นงานในบริเวณที่มีแสงสว่างเพียงพอ ถ่ายภาพให้ตั้งตรงเต็มแผ่น และส่งเข้าระบบใหม่อีกครั้ง"
+        : "โปรดระมัดระวังเรื่องการจัดวางและหมุนภาพถ่ายให้ตั้งตรงชัดเจนในการส่งงานครั้งถัดไป"
+    );
     try {
       const payload: Record<string, any> = quickSubDetail?.id
         ? {
@@ -738,6 +766,40 @@ export default function ScorebookTab() {
     };
   }, [colsAssignments, tableRows, lineTargetMode, excludedLineAssIds]);
 
+  // Students with flagged photo issues (for LINE photo-issue broadcast)
+  const photoIssueSummary = useMemo(() => {
+    const activeIndices = colsAssignments
+      .map((a, idx) => (!excludedLineAssIds.has(a.id) ? idx : -1))
+      .filter((idx) => idx >= 0);
+
+    const items: {
+      row: (typeof tableRows)[number];
+      details: { assTitle: string; issues: string[]; isResubmit: boolean }[];
+    }[] = [];
+
+    for (const r of tableRows) {
+      const details: { assTitle: string; issues: string[]; isResubmit: boolean }[] = [];
+      for (const idx of activeIndices) {
+        const ass = colsAssignments[idx];
+        if (!ass) continue;
+        const sub = getSubForStudentAndAssignment(r.student, ass.id);
+        if (!sub?.feedback) continue;
+        const parsed = parsePhotoIssuesFromFeedback(sub.feedback);
+        if (parsed.hasPhotoIssue) {
+          details.push({
+            assTitle: ass.title,
+            issues: parsed.issueLabels,
+            isResubmit: sub.status === "resubmit",
+          });
+        }
+      }
+      if (details.length > 0) {
+        items.push({ row: r, details });
+      }
+    }
+    return items;
+  }, [colsAssignments, excludedLineAssIds, tableRows, getSubForStudentAndAssignment]);
+
   // Build LINE reminder message whenever modal opens or mode/room/filter changes
   const generatedLineMessage = useMemo(() => {
     const roomLabel = selectedClassroom === "all" ? "ทุกห้องเรียน" : `ห้อง ${selectedClassroom}`;
@@ -746,6 +808,30 @@ export default function ScorebookTab() {
       month: "short",
       year: "2-digit",
     });
+
+    if (lineTargetMode === "photo_issues") {
+      if (photoIssueSummary.length === 0) {
+        return `แจ้งผลการตรวจคุณภาพภาพถ่ายผลงาน (${roomLabel})\nข้อมูล ณ วันที่ ${todayStr}\n\nยังไม่มีรายการแจ้งเตือนเรื่องการถ่ายภาพในชิ้นงานที่เลือก`;
+      }
+      const lines = [
+        `แจ้งเตือนเรื่องการถ่ายภาพผลงานส่งในระบบ (${roomLabel})`,
+        `ข้อมูล ณ วันที่ ${todayStr} • จำนวน ${photoIssueSummary.length} คน`,
+        ``,
+        ...photoIssueSummary.flatMap(({ row: r, details }) =>
+          details.map(
+            (d) =>
+              `• เลขที่ ${r.orderNo} ${r.student.name}${
+                selectedClassroom === "all" && r.student.classroom ? ` (${r.student.classroom})` : ""
+              } — [${d.assTitle}] ${d.issues.join(", ")} (${
+                d.isResubmit ? "ให้ถ่ายส่งใหม่ในระบบ" : "ให้คะแนนแล้ว โปรดปรับปรุงในงานถัดไป"
+              })`
+          )
+        ),
+        ``,
+        `ข้อแนะนำ: กรุณาวางใบงานในที่สว่าง ถ่ายให้ขนานเต็มแผ่น และหมุนภาพให้ตั้งตรงก่อนกดส่งที่ https://artroom-wts.com/submissions`,
+      ];
+      return lines.join("\n");
+    }
 
     if (lineTargetMode === "all") {
       const includedCount = colsAssignments.filter((a) => !excludedLineAssIds.has(a.id)).length;
@@ -792,7 +878,7 @@ export default function ScorebookTab() {
       `📲 ส่งงานได้ที่: https://artroom-wts.com/submissions`,
     ];
     return lines.join("\n");
-  }, [selectedClassroom, lineTargetMode, tableRows.length, colsAssignments, excludedLineAssIds, lineMissingStats]);
+  }, [selectedClassroom, lineTargetMode, tableRows.length, colsAssignments, excludedLineAssIds, lineMissingStats, photoIssueSummary]);
 
   useEffect(() => {
     if (isLineModalOpen) {
@@ -999,6 +1085,20 @@ export default function ScorebookTab() {
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>แจ้งเตือน LINE ({selectedLineMissingCount})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                await fetchScorebook(students.length > 0 && assignments.length > 0);
+                setLineTargetMode("photo_issues");
+                setIsLineModalOpen(true);
+              }}
+              className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-700 hover:bg-slate-800 text-white shadow-sm flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+              title="สรุปรายชื่อนักเรียนที่ถ่ายภาพผิดระเบียบ/ต้องถ่ายใหม่ ส่งเข้า LINE"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>แจ้งการถ่ายรูป LINE ({photoIssueSummary.length})</span>
             </button>
 
             <button
@@ -1432,6 +1532,9 @@ export default function ScorebookTab() {
                   <option value="all">
                     สรุปรวมงานค้างรายบุคคล ({lineTargetMode === "all" ? lineMissingStats.activeMissingCount : summaryStats.hasMissing} คน)
                   </option>
+                  <option value="photo_issues">
+                    แจ้งเตือนเรื่องการถ่ายภาพผลงาน ({photoIssueSummary.length} คน)
+                  </option>
                   {lineMissingStats.perAssMissing.map(({ ass, idx, missingCnt, submittedCnt }) => (
                     <option key={ass.id} value={ass.id}>
                       เฉพาะงาน {idx + 1}: {ass.title} — {missingCnt > 0 ? `ยังไม่ส่ง ${missingCnt} คน` : `ส่งครบ ${submittedCnt}/${summaryStats.total} ✓`}
@@ -1440,7 +1543,7 @@ export default function ScorebookTab() {
                 </select>
               </div>
 
-              {lineTargetMode === "all" && lineMissingStats.perAssMissing.length > 0 && (
+              {(lineTargetMode === "all" || lineTargetMode === "photo_issues") && lineMissingStats.perAssMissing.length > 0 && (
                 <div className="rounded-2xl border border-gray-200/90 bg-gray-50/70 p-3 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="text-[11px] font-bold text-gray-700">
@@ -1671,27 +1774,39 @@ export default function ScorebookTab() {
                         <>
                           {subImages.length > 0 && (
                             <div className="space-y-2">
-                              <div className="flex items-center justify-between">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-xs font-semibold text-slate-700">
                                   หลักฐานภาพถ่ายผลงาน {subImages.length > 1 ? `(${quickActiveImgIdx + 1}/${subImages.length})` : ""}
                                 </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setIsQuickAnnotating(true)}
-                                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
-                                >
-                                  <PenLine className="w-3.5 h-3.5" />
-                                  <span>ตรวจและเขียนหมายเหตุบนภาพ</span>
-                                </button>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setQuickViewRotation((r) => (r + 90) % 360)}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold text-xs flex items-center gap-1 cursor-pointer transition-colors"
+                                    title="หมุนภาพดูชั่วคราว 90 องศา (กรณีนักเรียนถ่ายภาพตะแคง)"
+                                  >
+                                    <RotateCw className="w-3.5 h-3.5" />
+                                    <span>หมุนดูภาพ 90°</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsQuickAnnotating(true)}
+                                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
+                                  >
+                                    <PenLine className="w-3.5 h-3.5" />
+                                    <span>ตรวจและเขียนหมายเหตุบนภาพ</span>
+                                  </button>
+                                </div>
                               </div>
 
-                              <div className="rounded-xl overflow-hidden bg-slate-100 border border-slate-200 max-h-80 flex items-center justify-center">
+                              <div className="rounded-xl overflow-hidden bg-slate-100 border border-slate-200 min-h-[200px] max-h-80 flex items-center justify-center p-2">
                                 {teacherUploadDataUrl ? (
                                   /* eslint-disable-next-line @next/next/no-img-element */
                                   <img
                                     src={teacherUploadDataUrl}
                                     alt="ภาพที่ครูแนบใหม่"
-                                    className="max-h-80 w-auto object-contain"
+                                    className="max-h-76 w-auto object-contain transition-transform duration-200"
+                                    style={{ transform: quickViewRotation ? `rotate(${quickViewRotation}deg)` : undefined }}
                                   />
                                 ) : quickImgLoadError ? (
                                   <div className="p-5 text-center space-y-2.5 w-full bg-rose-50/70">
@@ -1718,7 +1833,8 @@ export default function ScorebookTab() {
                                     src={currentPreview}
                                     alt="ผลงานนักเรียน"
                                     onError={() => setQuickImgLoadError(true)}
-                                    className="max-h-80 w-auto object-contain"
+                                    className="max-h-76 w-auto object-contain transition-transform duration-200"
+                                    style={{ transform: quickViewRotation ? `rotate(${quickViewRotation}deg)` : undefined }}
                                   />
                                 )}
                               </div>
@@ -1852,6 +1968,57 @@ export default function ScorebookTab() {
                     </div>
                   </div>
 
+                  {/* Formal Photo Issue Notification Checklist */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                        <Camera className="w-3.5 h-3.5 text-slate-600" />
+                        <span>แจ้งเตือนคุณภาพการถ่ายภาพ (เลือกสาเหตุเพื่อแจ้งนักเรียน)</span>
+                      </span>
+                      {quickPhotoIssueIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setQuickPhotoIssueIds([])}
+                          className="text-[11px] font-medium text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                        >
+                          ล้างตัวเลือก ({quickPhotoIssueIds.length})
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {PHOTO_ISSUE_OPTIONS.map((opt) => {
+                        const checked = quickPhotoIssueIds.includes(opt.id);
+                        return (
+                          <label
+                            key={opt.id}
+                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer select-none transition-colors ${
+                              checked
+                                ? "bg-amber-50 border-amber-400 text-amber-950 font-semibold"
+                                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setQuickPhotoIssueIds((prev) =>
+                                  prev.includes(opt.id) ? prev.filter((x) => x !== opt.id) : [...prev, opt.id]
+                                )
+                              }
+                              className="w-3.5 h-3.5 rounded accent-slate-800 cursor-pointer shrink-0"
+                            />
+                            <span className="truncate">{opt.shortLabel}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    {quickPhotoIssueIds.length > 0 && (
+                      <p className="text-[11px] text-slate-600 leading-relaxed">
+                        หมายเหตุ: กด <b>&quot;บันทึกผล&quot;</b> เพื่อให้คะแนนพร้อมแนบคำเตือนการถ่ายภาพ หรือกด <b>&quot;ส่งกลับให้ถ่ายใหม่&quot;</b> ด้านล่างเพื่อให้นักเรียนถ่ายส่งใหม่ก่อนให้คะแนน
+                      </p>
+                    )}
+                  </div>
+
                   <div>
                     <label className="text-xs font-semibold text-slate-700 block mb-1.5">
                       ข้อเสนอแนะจากผู้สอน (Feedback)
@@ -1898,17 +2065,23 @@ export default function ScorebookTab() {
                       type="button"
                       disabled={isQuickSaving}
                       onClick={() => {
-                        const msg =
-                          "ภาพถ่ายผลงานยังไม่ชัดเจนหรืออยู่ในมุมเอียง กรุณาจัดวางชิ้นงานในบริเวณที่มีแสงสว่างเพียงพอ ถ่ายภาพให้ตรงเต็มแผ่น และส่งเข้าระบบใหม่อีกครั้ง";
+                        const chosenIds =
+                          quickPhotoIssueIds.length > 0 ? quickPhotoIssueIds : ["rotated", "tilted"];
+                        setQuickPhotoIssueIds(chosenIds);
                         setQuickStatus("resubmit");
-                        setQuickFeedback(msg);
-                        handleSaveQuickGrade({ status: "resubmit", feedback: msg, score: "" });
+                        handleSaveQuickGrade({
+                          status: "resubmit",
+                          photoIssueIds: chosenIds,
+                          score: "",
+                        });
                       }}
                       className="px-3 py-2 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-                      title="ตั้งสถานะเป็นส่งกลับเพื่อแก้ไข พร้อมข้อความแจ้งให้ถ่ายภาพใหม่"
+                      title="ตั้งสถานะเป็นส่งกลับเพื่อแก้ไขตามสาเหตุการถ่ายภาพที่เลือก (ยังไม่ให้คะแนนจนกว่าจะถ่ายส่งใหม่)"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      <span>ส่งกลับแก้ไข (ภาพไม่ชัด/เอียง)</span>
+                      <span>
+                        ส่งกลับให้ถ่ายใหม่{quickPhotoIssueIds.length > 0 ? ` (${quickPhotoIssueIds.length} สาเหตุ)` : ""}
+                      </span>
                     </button>
 
                     <div className="flex items-center gap-2 ml-auto">
