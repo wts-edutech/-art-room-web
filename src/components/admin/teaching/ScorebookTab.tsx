@@ -232,23 +232,23 @@ export default function ScorebookTab() {
     try {
       const payload: Record<string, any> = quickSubDetail?.id
         ? {
-            id: quickSubDetail.id,
-            score: quickScore,
-            status: quickStatus,
-            feedback: quickFeedback,
-            imageDataUrl: teacherUploadDataUrl || undefined,
-            annotations: Object.keys(quickPendingAnnotations).length > 0 ? quickPendingAnnotations : undefined,
-          }
+          id: quickSubDetail.id,
+          score: quickScore,
+          status: quickStatus,
+          feedback: quickFeedback,
+          imageDataUrl: teacherUploadDataUrl || undefined,
+          annotations: Object.keys(quickPendingAnnotations).length > 0 ? quickPendingAnnotations : undefined,
+        }
         : {
-            assignmentId: quickGradeTarget.assignment.id,
-            studentId: quickGradeTarget.student.id,
-            studentName: quickGradeTarget.student.name,
-            classroom: quickGradeTarget.student.classroom || selectedClassroom,
-            score: quickScore,
-            status: quickStatus,
-            feedback: quickFeedback || "ส่งใบงานจริงกับครูผู้สอนแล้ว",
-            imageDataUrl: teacherUploadDataUrl || undefined,
-          };
+          assignmentId: quickGradeTarget.assignment.id,
+          studentId: quickGradeTarget.student.id,
+          studentName: quickGradeTarget.student.name,
+          classroom: quickGradeTarget.student.classroom || selectedClassroom,
+          score: quickScore,
+          status: quickStatus,
+          feedback: quickFeedback || "ส่งใบงานจริงกับครูผู้สอนแล้ว",
+          imageDataUrl: teacherUploadDataUrl || undefined,
+        };
 
       const res = await fetch("/api/submissions", {
         method: "PUT",
@@ -622,6 +622,20 @@ export default function ScorebookTab() {
     return { total, allDone, hasMissing, avgScore };
   }, [tableRows]);
 
+  // Count students missing at least one currently ticked assignment for LINE reminder
+  const selectedLineMissingCount = useMemo(() => {
+    const activeIndices = colsAssignments
+      .map((a, idx) => (!excludedLineAssIds.has(a.id) ? idx : -1))
+      .filter((idx) => idx >= 0);
+    if (activeIndices.length === 0) return 0;
+    return tableRows.filter((r) =>
+      activeIndices.some((idx) => {
+        const cell = r.assignmentCells[idx];
+        return cell && (cell.type === "missing" || cell.type === "resubmit");
+      })
+    ).length;
+  }, [colsAssignments, tableRows, excludedLineAssIds]);
+
   // Missing count for current LINE modal selection (dynamic so header & dropdown stay 100% accurate)
   const lineMissingStats = useMemo(() => {
     const perAssMissing = colsAssignments.map((ass, idx) => {
@@ -661,18 +675,18 @@ export default function ScorebookTab() {
     const studentsWithMissing =
       assIdx >= 0
         ? tableRows
-            .filter((r) => {
-              const cell = r.assignmentCells[assIdx];
-              return cell && (cell.type === "missing" || cell.type === "resubmit");
-            })
-            .map((r) => ({
-              row: r,
-              titles: [
-                r.assignmentCells[assIdx]?.type === "resubmit"
-                  ? `${colsAssignments[assIdx].title} (ส่งแก้ไข)`
-                  : colsAssignments[assIdx].title,
-              ],
-            }))
+          .filter((r) => {
+            const cell = r.assignmentCells[assIdx];
+            return cell && (cell.type === "missing" || cell.type === "resubmit");
+          })
+          .map((r) => ({
+            row: r,
+            titles: [
+              r.assignmentCells[assIdx]?.type === "resubmit"
+                ? `${colsAssignments[assIdx].title} (ส่งแก้ไข)`
+                : colsAssignments[assIdx].title,
+            ],
+          }))
         : [];
 
     return {
@@ -884,16 +898,14 @@ export default function ScorebookTab() {
                   ตารางรวมคะแนนรายบุคคล (Real-time Scorebook)
                 </h2>
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                    isLive
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${isLive
                       ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                       : "bg-gray-100 text-gray-600 border-gray-200"
-                  }`}
+                    }`}
                 >
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isLive ? "bg-emerald-500 animate-pulse" : "bg-gray-400"
-                    }`}
+                    className={`w-1.5 h-1.5 rounded-full ${isLive ? "bg-emerald-500 animate-pulse" : "bg-gray-400"
+                      }`}
                   />
                   {isLive ? "LIVE อัปเดตอัตโนมัติ (60 วิ)" : "โหมดประหยัดโควต้า (กดรีเฟรชเอง)"}
                 </span>
@@ -914,11 +926,10 @@ export default function ScorebookTab() {
             <button
               type="button"
               onClick={() => setIsLive((prev) => !prev)}
-              className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all cursor-pointer ${
-                isLive
+              className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all cursor-pointer ${isLive
                   ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
                   : "bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100"
-              }`}
+                }`}
             >
               {isLive ? <Pause className="w-3.5 h-3.5" /> : <Radio className="w-3.5 h-3.5" />}
               <span>{isLive ? "พัก Live" : "เปิด Live"}</span>
@@ -938,14 +949,14 @@ export default function ScorebookTab() {
               type="button"
               onClick={async () => {
                 await fetchScorebook(students.length > 0 && assignments.length > 0);
-                setExcludedLineAssIds(new Set());
                 setLineTargetMode("all");
                 setIsLineModalOpen(true);
               }}
               className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#06C755] hover:bg-[#05b34c] text-white shadow-sm flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+              title="แจ้งเตือนงานค้างส่งทาง LINE ตามชิ้นงานที่ติ๊กเลือก"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              <span>แจ้งเตือน LINE ({summaryStats.hasMissing})</span>
+              <span>แจ้งเตือน LINE ({selectedLineMissingCount})</span>
             </button>
 
             <button
@@ -1120,12 +1131,11 @@ export default function ScorebookTab() {
           <table
             className="w-full table-fixed text-left border-collapse"
             style={{
-              minWidth: `${
-                345 +
+              minWidth: `${345 +
                 (selectedClassroom === "all" ? 64 : 0) +
                 (colsAssignments.length + colsQuizzes.length) * 124 +
                 92
-              }px`,
+                }px`,
             }}
           >
             <thead className="sticky top-0 z-20 shadow-2xs">
@@ -1137,21 +1147,47 @@ export default function ScorebookTab() {
                 <th className="py-3 px-2.5 w-[235px] bg-gray-50">ชื่อ-นามสกุล</th>
                 {selectedClassroom === "all" && <th className="py-3 px-2 w-16 text-center bg-gray-50">ห้อง</th>}
 
-                {colsAssignments.map((ass, idx) => (
-                  <th key={ass.id} className="py-2.5 px-2 text-center border-l border-gray-200/60 bg-gray-50">
-                    <div className="flex flex-col items-center gap-0.5 mx-auto whitespace-normal break-words">
-                      <span className="inline-flex items-center gap-1 text-[10px] text-orange-600 font-bold">
-                        <ClipboardList className="w-3 h-3 shrink-0" /> งาน {idx + 1}
-                      </span>
-                      <span className="line-clamp-2 leading-snug text-gray-800 text-[11px]" title={ass.title}>
-                        {ass.title}
-                      </span>
-                      <span className="text-[10px] font-normal text-gray-400">
-                        (เต็ม {ass.maxScore || 10})
-                      </span>
-                    </div>
-                  </th>
-                ))}
+                {colsAssignments.map((ass, idx) => {
+                  const isLineIncluded = !excludedLineAssIds.has(ass.id);
+                  return (
+                    <th key={ass.id} className="py-2.5 px-2 text-center border-l border-gray-200/60 bg-gray-50">
+                      <div className="flex flex-col items-center gap-0.5 mx-auto whitespace-normal break-words">
+                        <span className="inline-flex items-center gap-1 text-[10px] text-orange-600 font-bold">
+                          <ClipboardList className="w-3 h-3 shrink-0" /> งาน {idx + 1}
+                        </span>
+                        <span className="line-clamp-2 leading-snug text-gray-800 text-[11px]" title={ass.title}>
+                          {ass.title}
+                        </span>
+                        <span className="text-[10px] font-normal text-gray-400">
+                          (เต็ม {ass.maxScore || 10})
+                        </span>
+                        <label
+                          className={`mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold cursor-pointer select-none transition-colors ${
+                            isLineIncluded
+                              ? "bg-[#06C755]/10 border-[#06C755]/40 text-[#059640] hover:bg-[#06C755]/20"
+                              : "bg-white border-gray-200 text-gray-400 hover:bg-gray-100"
+                          }`}
+                          title="ติ๊กเลือกเพื่อทวงงานนี้ใน LINE"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isLineIncluded}
+                            onChange={() => {
+                              setExcludedLineAssIds((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(ass.id)) next.delete(ass.id);
+                                else next.add(ass.id);
+                                return next;
+                              });
+                            }}
+                            className="w-3 h-3 rounded accent-[#06C755] cursor-pointer"
+                          />
+                          <span>ทวง LINE</span>
+                        </label>
+                      </div>
+                    </th>
+                  );
+                })}
 
                 {colsQuizzes.map((qz, idx) => (
                   <th key={qz.id} className="py-3 px-2 text-center border-l border-purple-200/60 bg-purple-50">
@@ -1190,104 +1226,104 @@ export default function ScorebookTab() {
                     .map((c, idx) => (c.type === "missing" || c.type === "resubmit" ? `งาน ${idx + 1}` : null))
                     .filter(Boolean);
                   return (
-                  <tr key={row.student.id} className="hover:bg-orange-50/20 transition-colors">
-                    <td className="py-2 px-1.5 text-center font-mono text-gray-500 sticky left-0 bg-white z-10 border-r border-gray-100">
-                      {row.orderNo}
-                    </td>
-                    <td className="py-2 px-2 font-mono text-gray-600 font-medium">{row.student.id}</td>
-                    <td className="py-2 px-2.5 font-semibold text-gray-900">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="truncate max-w-[175px]" title={row.student.name}>
-                          {row.student.name}
-                        </span>
-                        {missingShortNums.length > 0 && (
-                          <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-rose-50 text-rose-600 border border-rose-200 text-[10px] font-bold shrink-0">
-                            ขาด {missingShortNums.join(", ")}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    {selectedClassroom === "all" && (
-                      <td className="py-2 px-2 text-center">
-                        <span className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 text-[11px] font-medium">
-                          {row.student.classroom || "-"}
-                        </span>
+                    <tr key={row.student.id} className="hover:bg-orange-50/20 transition-colors">
+                      <td className="py-2 px-1.5 text-center font-mono text-gray-500 sticky left-0 bg-white z-10 border-r border-gray-100">
+                        {row.orderNo}
                       </td>
-                    )}
+                      <td className="py-2 px-2 font-mono text-gray-600 font-medium">{row.student.id}</td>
+                      <td className="py-2 px-2.5 font-semibold text-gray-900">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="truncate max-w-[175px]" title={row.student.name}>
+                            {row.student.name}
+                          </span>
+                          {missingShortNums.length > 0 && (
+                            <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-rose-50 text-rose-600 border border-rose-200 text-[10px] font-bold shrink-0">
+                              ขาด {missingShortNums.join(", ")}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      {selectedClassroom === "all" && (
+                        <td className="py-2 px-2 text-center">
+                          <span className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 text-[11px] font-medium">
+                            {row.student.classroom || "-"}
+                          </span>
+                        </td>
+                      )}
 
-                    {row.assignmentCells.map((cell, cIdx) => {
-                      const assObj = colsAssignments[cIdx];
-                      return (
-                        <td key={cell.assignmentId} className="py-2 px-1.5 text-center border-l border-gray-100">
-                          {cell.type === "graded" && (
-                            <button
-                              type="button"
-                              onClick={() => assObj && openQuickGradeModal(row.student, assObj)}
-                              title="คลิกเพื่อดูผลงาน / แก้ไขคะแนน"
-                              className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] cursor-pointer transition-all active:scale-95"
-                            >
+                      {row.assignmentCells.map((cell, cIdx) => {
+                        const assObj = colsAssignments[cIdx];
+                        return (
+                          <td key={cell.assignmentId} className="py-2 px-1.5 text-center border-l border-gray-100">
+                            {cell.type === "graded" && (
+                              <button
+                                type="button"
+                                onClick={() => assObj && openQuickGradeModal(row.student, assObj)}
+                                title="คลิกเพื่อดูผลงาน / แก้ไขคะแนน"
+                                className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px] cursor-pointer transition-all active:scale-95"
+                              >
+                                {cell.score}
+                              </button>
+                            )}
+                            {cell.type === "pending" && (
+                              <button
+                                type="button"
+                                onClick={() => assObj && openQuickGradeModal(row.student, assObj)}
+                                title="คลิกเพื่อตรวจงานและให้คะแนนทันที"
+                                className="inline-flex items-center px-2 py-0.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 font-bold text-[10px] cursor-pointer transition-all active:scale-95 shadow-2xs"
+                              >
+                                รอตรวจ
+                              </button>
+                            )}
+                            {cell.type === "resubmit" && (
+                              <button
+                                type="button"
+                                onClick={() => assObj && openQuickGradeModal(row.student, assObj)}
+                                title="คลิกเพื่อดูผลงาน / แก้ไขสถานะ"
+                                className="inline-flex items-center px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-[10px] cursor-pointer transition-all active:scale-95"
+                              >
+                                ส่งแก้ไข
+                              </button>
+                            )}
+                            {cell.type === "missing" && (
+                              <button
+                                type="button"
+                                onClick={() => assObj && openQuickGradeModal(row.student, assObj)}
+                                title="คลิกเพื่อให้คะแนนตรง (กรณีส่งใบงานกระดาษกับครูแล้ว)"
+                                className="inline-flex items-center px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-semibold text-[10px] cursor-pointer transition-all active:scale-95"
+                              >
+                                ยังไม่ส่ง
+                              </button>
+                            )}
+                            {cell.type === "exempt" && (
+                              <span className="text-[10px] text-gray-300">-</span>
+                            )}
+                          </td>
+                        );
+                      })}
+
+                      {row.quizCells.map((cell) => (
+                        <td key={cell.quizId} className="py-2 px-1.5 text-center border-l border-purple-100/70 bg-purple-50/10">
+                          {cell.type === "completed" ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-purple-50 text-purple-700 border border-purple-200 font-bold text-[11px]">
                               {cell.score}
-                            </button>
-                          )}
-                          {cell.type === "pending" && (
-                            <button
-                              type="button"
-                              onClick={() => assObj && openQuickGradeModal(row.student, assObj)}
-                              title="คลิกเพื่อตรวจงานและให้คะแนนทันที"
-                              className="inline-flex items-center px-2 py-0.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 font-bold text-[10px] cursor-pointer transition-all active:scale-95 shadow-2xs"
-                            >
-                              รอตรวจ
-                            </button>
-                          )}
-                          {cell.type === "resubmit" && (
-                            <button
-                              type="button"
-                              onClick={() => assObj && openQuickGradeModal(row.student, assObj)}
-                              title="คลิกเพื่อดูผลงาน / แก้ไขสถานะ"
-                              className="inline-flex items-center px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-[10px] cursor-pointer transition-all active:scale-95"
-                            >
-                              ส่งแก้ไข
-                            </button>
-                          )}
-                          {cell.type === "missing" && (
-                            <button
-                              type="button"
-                              onClick={() => assObj && openQuickGradeModal(row.student, assObj)}
-                              title="คลิกเพื่อให้คะแนนตรง (กรณีส่งใบงานกระดาษกับครูแล้ว)"
-                              className="inline-flex items-center px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-semibold text-[10px] cursor-pointer transition-all active:scale-95"
-                            >
-                              ยังไม่ส่ง
-                            </button>
-                          )}
-                          {cell.type === "exempt" && (
-                            <span className="text-[10px] text-gray-300">-</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-gray-100 text-gray-500 text-[10px]">
+                              ยังไม่สอบ
+                            </span>
                           )}
                         </td>
-                      );
-                    })}
+                      ))}
 
-                    {row.quizCells.map((cell) => (
-                      <td key={cell.quizId} className="py-2 px-1.5 text-center border-l border-purple-100/70 bg-purple-50/10">
-                        {cell.type === "completed" ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-purple-50 text-purple-700 border border-purple-200 font-bold text-[11px]">
-                            {cell.score}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-gray-100 text-gray-500 text-[10px]">
-                            ยังไม่สอบ
-                          </span>
-                        )}
+                      <td className="py-2 px-2 text-center border-l border-gray-100 bg-orange-50/20">
+                        <div className="font-bold text-gray-900 font-kanit">
+                          {row.earnedTotal}{" "}
+                          <span className="text-[10px] font-normal text-gray-400">/ {row.maxTotal}</span>
+                        </div>
+                        <div className="text-[10px] text-orange-600 font-semibold">{row.percentage}%</div>
                       </td>
-                    ))}
-
-                    <td className="py-2 px-2 text-center border-l border-gray-100 bg-orange-50/20">
-                      <div className="font-bold text-gray-900 font-kanit">
-                        {row.earnedTotal}{" "}
-                        <span className="text-[10px] font-normal text-gray-400">/ {row.maxTotal}</span>
-                      </div>
-                      <div className="text-[10px] text-orange-600 font-semibold">{row.percentage}%</div>
-                    </td>
-                  </tr>
+                    </tr>
                   );
                 })
               )}
@@ -1362,10 +1398,29 @@ export default function ScorebookTab() {
                 </select>
               </div>
 
-              {lineTargetMode === "all" && lineMissingStats.perAssMissing.length > 1 && (
+              {lineTargetMode === "all" && lineMissingStats.perAssMissing.length > 0 && (
                 <div className="rounded-2xl border border-gray-200/90 bg-gray-50/70 p-3 space-y-1.5">
-                  <div className="text-[11px] font-bold text-gray-700">
-                    สถานะแยกตามชิ้นงาน (ติ๊กเลือกเฉพาะงานที่ต้องการทวงส่ง):
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[11px] font-bold text-gray-700">
+                      สถานะแยกตามชิ้นงาน (ติ๊กเลือกเฉพาะงานที่ต้องการทวงส่ง):
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setExcludedLineAssIds(new Set())}
+                        className="text-[10px] font-bold text-[#059640] hover:underline cursor-pointer"
+                      >
+                        เลือกทั้งหมด
+                      </button>
+                      <span className="text-gray-300 text-[10px]">|</span>
+                      <button
+                        type="button"
+                        onClick={() => setExcludedLineAssIds(new Set(colsAssignments.map((a) => a.id)))}
+                        className="text-[10px] font-bold text-gray-500 hover:underline cursor-pointer"
+                      >
+                        ไม่เลือกเลย
+                      </button>
+                    </div>
                   </div>
                   <div className="space-y-1">
                     {lineMissingStats.perAssMissing.map(({ ass, idx, missingCnt, submittedCnt }) => {
@@ -1391,11 +1446,10 @@ export default function ScorebookTab() {
                       return (
                         <label
                           key={ass.id}
-                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs cursor-pointer transition-colors ${
-                            isIncluded
+                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs cursor-pointer transition-colors ${isIncluded
                               ? "bg-rose-50/60 border-rose-300"
                               : "bg-white border-gray-200 opacity-65"
-                          }`}
+                            }`}
                         >
                           <span className="flex items-center gap-2 min-w-0">
                             <input
@@ -1546,8 +1600,8 @@ export default function ScorebookTab() {
                         Array.isArray(quickSubDetail.images) && quickSubDetail.images.length > 0
                           ? quickSubDetail.images
                           : quickSubDetail.imageUrl
-                          ? [quickSubDetail.imageUrl]
-                          : [];
+                            ? [quickSubDetail.imageUrl]
+                            : [];
                       const serverAnnotated: (string | null)[] = Array.isArray(quickSubDetail.annotatedImages)
                         ? quickSubDetail.annotatedImages
                         : [];
@@ -1597,9 +1651,8 @@ export default function ScorebookTab() {
                                       key={idx}
                                       type="button"
                                       onClick={() => setQuickActiveImgIdx(idx)}
-                                      className={`w-12 h-12 rounded-xl overflow-hidden border-2 cursor-pointer shrink-0 ${
-                                        quickActiveImgIdx === idx ? "border-orange-500" : "border-gray-200 opacity-70"
-                                      }`}
+                                      className={`w-12 h-12 rounded-xl overflow-hidden border-2 cursor-pointer shrink-0 ${quickActiveImgIdx === idx ? "border-orange-500" : "border-gray-200 opacity-70"
+                                        }`}
                                     >
                                       {/* eslint-disable-next-line @next/next/no-img-element */}
                                       <img
