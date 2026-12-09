@@ -1327,6 +1327,18 @@ export default function SubmitWorkModal({
               </div>
             ) : (
               <div className="space-y-3">
+                {/* Compact Do / Don't Photo Guide */}
+                <div className="grid grid-cols-2 gap-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-[11px]">
+                  <div className="flex items-start gap-1.5 text-emerald-800 bg-emerald-50/70 rounded-xl p-2 border border-emerald-200/60">
+                    <span className="font-bold shrink-0">✅ ถ่ายดี:</span>
+                    <span className="leading-snug">วางกระดาษตรง เต็มกรอบ A4 แสงสว่าง เห็นชื่อชัด</span>
+                  </div>
+                  <div className="flex items-start gap-1.5 text-rose-800 bg-rose-50/70 rounded-xl p-2 border border-rose-200/60">
+                    <span className="font-bold shrink-0">❌ ห้ามทำ:</span>
+                    <span className="leading-snug">ถ่ายเอียง เบลอ มืด หรือติดพื้นโต๊ะ/เสื้อผ้าเยอะ</span>
+                  </div>
+                </div>
+
                 {/* Dual camera & gallery selection buttons */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button

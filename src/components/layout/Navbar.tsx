@@ -25,7 +25,8 @@ export default function Navbar() {
   const [isTeachersEnabled, setIsTeachersEnabled] = useState(true);
   const [isAwardsEnabled, setIsAwardsEnabled] = useState(true);
   const [missingTasksCount, setMissingTasksCount] = useState<number | null>(null);
-  const isAdmin = userRole === "admin" || userRole === "teacher";
+  const [serverIsAdmin, setServerIsAdmin] = useState(false);
+  const isAdmin = serverIsAdmin || userRole === "admin" || userRole === "teacher";
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -78,7 +79,8 @@ export default function Navbar() {
     updateUserData();
 
     // Verify and sync with server session token (deduplicated)
-    syncAuthWithServer().then(() => {
+    syncAuthWithServer().then((serverAuth) => {
+      setServerIsAdmin(Boolean(serverAuth?.isAdmin));
       updateUserData();
     });
 
@@ -464,6 +466,23 @@ export default function Navbar() {
                 onClick={handleLogout} 
                 title="ออกจากระบบ" 
                 className="w-11 h-11 min-w-[44px] min-h-[44px] text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors flex items-center justify-center cursor-pointer active:scale-95"
+              >
+                <LogOut className="w-5 h-5" />
+              </button>
+            </div>
+          ) : serverIsAdmin ? (
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <Link
+                href="/admin"
+                className="whitespace-nowrap rounded-full min-h-[40px] px-3.5 py-2 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition-all cursor-pointer active:scale-95 flex items-center gap-1.5 shadow-sm font-kanit"
+                title="กลับไปหน้าจัดการระบบครูผู้สอน"
+              >
+                <span>โหมดครู (Admin)</span>
+              </Link>
+              <button
+                onClick={handleLogout}
+                title="ออกจากระบบครู"
+                className="w-10 h-10 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors flex items-center justify-center cursor-pointer active:scale-95"
               >
                 <LogOut className="w-5 h-5" />
               </button>

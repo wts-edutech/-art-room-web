@@ -228,9 +228,33 @@ export default function ScorebookTab() {
     }
   };
 
-  const handleSaveQuickGrade = async (override?: { status?: string; feedback?: string; score?: string }) => {
+  const findNextStudentForAssignment = (currentSid: string, ass: AssignmentCol): StudentRow | null => {
+    const assIdx = colsAssignments.findIndex((a) => a.id === ass.id);
+    const curRowIdx = tableRows.findIndex((r) => r.student.id === currentSid);
+    if (tableRows.length <= 1) return null;
+
+    // 1. Prioritize next "pending" submission after current row (wrapping around)
+    if (assIdx >= 0) {
+      for (let step = 1; step < tableRows.length; step++) {
+        const idx = (curRowIdx + step + tableRows.length) % tableRows.length;
+        const cell = tableRows[idx]?.assignmentCells[assIdx];
+        if (cell?.type === "pending") {
+          return tableRows[idx].student;
+        }
+      }
+    }
+
+    // 2. Otherwise move to the next student in table order
+    if (curRowIdx >= 0 && curRowIdx + 1 < tableRows.length) {
+      return tableRows[curRowIdx + 1].student;
+    }
+    return null;
+  };
+
+  const handleSaveQuickGrade = async (override?: { status?: string; feedback?: string; score?: string; goNext?: boolean }) => {
     if (!quickGradeTarget || isQuickSaving) return;
     setIsQuickSaving(true);
+    const currentTarget = quickGradeTarget;
     const nextScore = override?.score !== undefined ? override.score : quickScore;
     const nextStatus = override?.status !== undefined ? override.status : quickStatus;
     const nextFeedback = override?.feedback !== undefined ? override.feedback : quickFeedback;
@@ -245,10 +269,10 @@ export default function ScorebookTab() {
           annotations: Object.keys(quickPendingAnnotations).length > 0 ? quickPendingAnnotations : undefined,
         }
         : {
-          assignmentId: quickGradeTarget.assignment.id,
-          studentId: quickGradeTarget.student.id,
-          studentName: quickGradeTarget.student.name,
-          classroom: quickGradeTarget.student.classroom || selectedClassroom,
+          assignmentId: currentTarget.assignment.id,
+          studentId: currentTarget.student.id,
+          studentName: currentTarget.student.name,
+          classroom: currentTarget.student.classroom || selectedClassroom,
           score: nextScore,
           status: nextStatus,
           feedback: nextFeedback || "ส่งใบงานจริงกับครูผู้สอนแล้ว",
@@ -262,10 +286,21 @@ export default function ScorebookTab() {
       });
       if (res.ok) {
         swalToast("บันทึกคะแนนเรียบร้อยแล้ว", "success");
-        setQuickGradeTarget(null);
-        setQuickSubDetail(null);
         setTeacherUploadDataUrl("");
         fetchScorebook(true);
+
+        if (override?.goNext) {
+          const nextStudent = findNextStudentForAssignment(currentTarget.student.id, currentTarget.assignment);
+          if (nextStudent) {
+            setIsQuickSaving(false);
+            openQuickGradeModal(nextStudent, currentTarget.assignment);
+            return;
+          }
+          swalToast("ตรวจครบทุกคนในห้องนี้แล้ว!", "success");
+        }
+
+        setQuickGradeTarget(null);
+        setQuickSubDetail(null);
       } else {
         const err: any = await res.json().catch(() => ({}));
         swalError("บันทึกไม่สำเร็จ", err.error || "กรุณาลองใหม่อีกครั้ง");
@@ -1763,6 +1798,35 @@ export default function ScorebookTab() {
                         onChange={(e) => setQuickScore(e.target.value)}
                         className="w-full h-10 px-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-500 text-sm font-bold text-gray-900 outline-none"
                       />
+                      {/* Quick Score Chips */}
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        {(() => {
+                          const maxS = Number(quickGradeTarget.assignment.maxScore) || 10;
+                          const presets = Array.from(
+                            new Set(
+                              [maxS, maxS - 1, maxS - 2, maxS - 3, Math.round(maxS * 0.5)]
+                                .filter((n) => n >= 0 && n <= maxS)
+                            )
+                          );
+                          return presets.map((val) => (
+                            <button
+                              key={val}
+                              type="button"
+                              onClick={() => {
+                                setQuickScore(String(val));
+                                if (quickStatus === "pending") setQuickStatus("graded");
+                              }}
+                              className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                                String(quickScore) === String(val)
+                                  ? "bg-orange-500 text-white border-orange-500"
+                                  : "bg-white text-gray-700 border-gray-200 hover:bg-orange-50 hover:border-orange-300"
+                              }`}
+                            >
+                              {val}
+                            </button>
+                          ));
+                        })()}
+                      </div>
                     </div>
                     <div>
                       <label className="text-xs font-bold text-gray-700 block mb-1">สถานะการตรวจ</label>
@@ -1782,6 +1846,27 @@ export default function ScorebookTab() {
                     <label className="text-xs font-bold text-gray-700 block mb-1">
                       ข้อเสนอแนะและคำติชมจากครู (Feedback)
                     </label>
+                    <div className="flex flex-wrap gap-1 mb-1.5">
+                      {[
+                        "ผลงานสวยงาม น้ำหนักแสงเงาชัดเจนมาก",
+                        "สีสันสดใส จัดองค์ประกอบลงตัวดีมาก",
+                        "ลายเส้นประณีต ตั้งใจทำดีมากครับ/ค่ะ",
+                        "ดีแล้ว เพิ่มรายละเอียดพื้นหลังอีกนิดจะสมบูรณ์มาก",
+                      ].map((snippet) => (
+                        <button
+                          key={snippet}
+                          type="button"
+                          onClick={() =>
+                            setQuickFeedback((prev) =>
+                              prev.trim() ? `${prev.trim()} ${snippet}` : snippet
+                            )
+                          }
+                          className="px-2 py-0.5 rounded-full bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200/80 text-[10px] font-semibold cursor-pointer transition-colors"
+                        >
+                          + {snippet}
+                        </button>
+                      ))}
+                    </div>
                     <textarea
                       rows={2}
                       value={quickFeedback}
@@ -1825,10 +1910,19 @@ export default function ScorebookTab() {
                       <button
                         type="submit"
                         disabled={isQuickSaving}
-                        className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-md shadow-orange-500/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95"
+                        className="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-md shadow-orange-500/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95"
                       >
                         <Save className="w-3.5 h-3.5" />
-                        <span>{isQuickSaving ? "กำลังบันทึก..." : "บันทึกคะแนน"}</span>
+                        <span>{isQuickSaving ? "กำลังบันทึก..." : "บันทึก"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isQuickSaving}
+                        onClick={() => handleSaveQuickGrade({ goNext: true })}
+                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95"
+                        title="บันทึกคะแนนคนนี้แล้วเปิดนักเรียนคนถัดไปที่รอตรวจทันที"
+                      >
+                        <span>บันทึก &amp; คนถัดไป →</span>
                       </button>
                     </div>
                   </div>

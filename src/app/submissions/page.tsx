@@ -712,6 +712,53 @@ export default function SubmissionsPage() {
               />
 
               {/* ──────────────────────────────────────────── */}
+              {/* URGENT RESUBMIT ALERT BANNER (แจ้งเตือนงานที่ครูตีกลับให้ส่งแก้ไข) */}
+              {resubmitCount > 0 && (
+                <div className="rounded-2xl bg-gradient-to-r from-rose-50 via-red-50 to-orange-50 border-2 border-rose-300 p-4 sm:p-5 shadow-sm space-y-3 animate-in fade-in">
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                      <AlertCircle className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold font-kanit text-rose-900">
+                        ⚠️ คุณครูแจ้งให้ส่งแก้ไขงาน {resubmitCount} ชิ้น!
+                      </h3>
+                      <p className="text-xs text-rose-800/90 mt-0.5">
+                        กรุณาอ่านข้อเสนอแนะของคุณครูและถ่ายภาพใบงานให้ชัดเจนแล้วส่งใหม่อีกครั้ง
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    {assignments
+                      .filter((a) => subMap.get(a.id)?.status === "resubmit")
+                      .map((ass) => {
+                        const s = subMap.get(ass.id);
+                        return (
+                          <div
+                            key={ass.id}
+                            className="bg-white/95 rounded-xl border border-rose-200 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-gray-900 truncate">{ass.title}</p>
+                              <p className="text-[11px] text-rose-700 mt-0.5 leading-relaxed">
+                                💬 ครูแนะนำ: &quot;{s?.feedback || "กรุณาถ่ายภาพผลงานให้ชัดเจนและส่งใหม่อีกครั้ง"}&quot;
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setModalAssignment(ass)}
+                              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-xs active:scale-95"
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                              <span>ส่งแก้ไขทันที</span>
+                            </button>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
               {/* PROGRESS & SCORE SUMMARY CARDS (ความคืบหน้า & คะแนนรวมกิจกรรมใบงาน) */}
               {totalCount > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
