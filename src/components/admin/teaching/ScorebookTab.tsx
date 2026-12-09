@@ -30,6 +30,8 @@ import {
   PenLine,
   Save,
   ExternalLink,
+  RotateCcw,
+  ArrowRight,
 } from "lucide-react";
 
 interface StudentRow {
@@ -1557,37 +1559,45 @@ export default function ScorebookTab() {
         </div>
       )}
 
-      {/* Quick Inline Grading & Stamp Modal */}
+      {/* Quick Inline Grading Modal — Formal Academic Style */}
       {quickGradeTarget && (
         <div
-          className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
           onClick={() => setQuickGradeTarget(null)}
         >
           <div
-            className="bg-white rounded-3xl max-w-xl w-full max-h-[90dvh] overflow-y-auto shadow-2xl border border-gray-100 p-5 sm:p-6 space-y-4"
+            className="bg-white rounded-2xl max-w-2xl w-full max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl border border-slate-200"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header */}
-            <div className="flex items-start justify-between gap-3 pb-3 border-b border-gray-100">
-              <div>
-                <span className="text-[11px] font-bold text-orange-600 bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">
-                  {quickGradeTarget.assignment.title} (เต็ม {quickGradeTarget.assignment.maxScore || 10})
-                </span>
-                <h3 className="font-bold text-gray-900 text-base sm:text-lg font-kanit mt-1.5">
-                  ตรวจงาน: {quickGradeTarget.student.name} ({quickGradeTarget.student.id})
+            {/* Formal Header Bar */}
+            <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 bg-slate-50 border-b border-slate-200 shrink-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[11px] font-semibold text-slate-700 bg-white px-2.5 py-0.5 rounded-md border border-slate-200">
+                    {quickGradeTarget.assignment.title}
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    คะแนนเต็ม {quickGradeTarget.assignment.maxScore || 10} คะแนน
+                  </span>
+                </div>
+                <h3 className="font-bold text-slate-900 text-base sm:text-lg font-kanit mt-1.5 leading-snug">
+                  {quickGradeTarget.student.name}
                 </h3>
-                <p className="text-xs text-gray-500">
-                  ห้อง {quickGradeTarget.student.classroom || "-"} • เลขที่ {quickGradeTarget.student.studentNumber || "-"}
+                <p className="text-xs text-slate-500 mt-0.5">
+                  รหัสนักเรียน {quickGradeTarget.student.id} • ชั้น {quickGradeTarget.student.classroom || "-"} • เลขที่ {quickGradeTarget.student.studentNumber || "-"}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setQuickGradeTarget(null)}
-                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center cursor-pointer shrink-0"
+                className="w-8 h-8 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                title="ปิดหน้าต่าง"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            <div className="p-5 sm:p-6 space-y-5 overflow-y-auto">
 
             {loadingQuickSub ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2 text-xs text-gray-500">
@@ -1662,20 +1672,20 @@ export default function ScorebookTab() {
                           {subImages.length > 0 && (
                             <div className="space-y-2">
                               <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold text-gray-700">
-                                  ภาพถ่ายผลงานศิลปะ {subImages.length > 1 ? `(${quickActiveImgIdx + 1}/${subImages.length})` : ""}
+                                <span className="text-xs font-semibold text-slate-700">
+                                  หลักฐานภาพถ่ายผลงาน {subImages.length > 1 ? `(${quickActiveImgIdx + 1}/${subImages.length})` : ""}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => setIsQuickAnnotating(true)}
-                                  className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer active:scale-95"
+                                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
                                 >
                                   <PenLine className="w-3.5 h-3.5" />
-                                  <span>💮 ปั๊มตรวจ / เขียนบนภาพ</span>
+                                  <span>ตรวจและเขียนหมายเหตุบนภาพ</span>
                                 </button>
                               </div>
 
-                                <div className="rounded-2xl overflow-hidden bg-gray-100 border border-gray-200 max-h-80 flex items-center justify-center">
+                              <div className="rounded-xl overflow-hidden bg-slate-100 border border-slate-200 max-h-80 flex items-center justify-center">
                                 {teacherUploadDataUrl ? (
                                   /* eslint-disable-next-line @next/next/no-img-element */
                                   <img
@@ -1768,26 +1778,26 @@ export default function ScorebookTab() {
                     )}
 
                     {quickSubDetail.concept && (
-                      <div className="p-3 rounded-xl bg-orange-50/60 border border-orange-100 text-xs text-gray-800">
-                        <span className="font-bold text-orange-900 block mb-0.5">💡 แนวคิดผลงาน:</span>
-                        {quickSubDetail.concept}
+                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800">
+                        <span className="font-semibold text-slate-900 block mb-1">คำอธิบายแนวคิดผลงานจากนักเรียน</span>
+                        <p className="text-slate-700 leading-relaxed">{quickSubDetail.concept}</p>
                       </div>
                     )}
                   </>
                 )}
 
-                {/* Score & Status Inputs */}
+                {/* Score & Status Inputs — Formal Layout */}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     handleSaveQuickGrade();
                   }}
-                  className="space-y-4"
+                  className="space-y-4 pt-2 border-t border-slate-200"
                 >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs font-bold text-gray-700 block mb-1">
-                        คะแนนที่ได้ (เต็ม {quickGradeTarget.assignment.maxScore || 10})
+                      <label className="text-xs font-semibold text-slate-700 block mb-1.5">
+                        คะแนนประเมิน (เต็ม {quickGradeTarget.assignment.maxScore || 10} คะแนน)
                       </label>
                       <input
                         type="number"
@@ -1796,10 +1806,10 @@ export default function ScorebookTab() {
                         max={quickGradeTarget.assignment.maxScore || 10}
                         value={quickScore}
                         onChange={(e) => setQuickScore(e.target.value)}
-                        className="w-full h-10 px-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-500 text-sm font-bold text-gray-900 outline-none"
+                        className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white focus:border-slate-800 focus:ring-2 focus:ring-slate-900/10 text-sm font-bold text-slate-900 outline-none transition-all"
                       />
-                      {/* Quick Score Chips */}
-                      <div className="flex flex-wrap gap-1 mt-1.5">
+                      {/* Segmented Quick Score Bar */}
+                      <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden mt-2 divide-x divide-slate-200 bg-slate-50">
                         {(() => {
                           const maxS = Number(quickGradeTarget.assignment.maxScore) || 10;
                           const presets = Array.from(
@@ -1816,10 +1826,10 @@ export default function ScorebookTab() {
                                 setQuickScore(String(val));
                                 if (quickStatus === "pending") setQuickStatus("graded");
                               }}
-                              className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                              className={`px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                                 String(quickScore) === String(val)
-                                  ? "bg-orange-500 text-white border-orange-500"
-                                  : "bg-white text-gray-700 border-gray-200 hover:bg-orange-50 hover:border-orange-300"
+                                  ? "bg-slate-900 text-white"
+                                  : "bg-white text-slate-700 hover:bg-slate-100"
                               }`}
                             >
                               {val}
@@ -1829,29 +1839,29 @@ export default function ScorebookTab() {
                       </div>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-gray-700 block mb-1">สถานะการตรวจ</label>
+                      <label className="text-xs font-semibold text-slate-700 block mb-1.5">สถานะการประเมิน</label>
                       <select
                         value={quickStatus}
                         onChange={(e) => setQuickStatus(e.target.value)}
-                        className="w-full h-10 px-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-500 text-xs font-bold text-gray-800 outline-none"
+                        className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white focus:border-slate-800 focus:ring-2 focus:ring-slate-900/10 text-xs font-semibold text-slate-800 outline-none transition-all"
                       >
-                        <option value="graded">✅ ตรวจแล้ว (ให้คะแนน)</option>
-                        <option value="resubmit">🔄 ให้ส่งแก้ไข (Resubmit)</option>
-                        <option value="pending">⏳ รอตรวจ (Pending)</option>
+                        <option value="graded">ตรวจประเมินแล้ว (บันทึกคะแนน)</option>
+                        <option value="resubmit">ส่งกลับเพื่อแก้ไข (Resubmit)</option>
+                        <option value="pending">รอการตรวจประเมิน (Pending)</option>
                       </select>
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-gray-700 block mb-1">
-                      ข้อเสนอแนะและคำติชมจากครู (Feedback)
+                    <label className="text-xs font-semibold text-slate-700 block mb-1.5">
+                      ข้อเสนอแนะจากผู้สอน (Feedback)
                     </label>
-                    <div className="flex flex-wrap gap-1 mb-1.5">
+                    <div className="flex flex-wrap gap-1.5 mb-2">
                       {[
-                        "ผลงานสวยงาม น้ำหนักแสงเงาชัดเจนมาก",
-                        "สีสันสดใส จัดองค์ประกอบลงตัวดีมาก",
-                        "ลายเส้นประณีต ตั้งใจทำดีมากครับ/ค่ะ",
-                        "ดีแล้ว เพิ่มรายละเอียดพื้นหลังอีกนิดจะสมบูรณ์มาก",
+                        "ผลงานมีความประณีตและจัดองค์ประกอบได้ดี",
+                        "แสดงน้ำหนักแสงเงาและรายละเอียดได้ชัดเจน",
+                        "มีความคิดสร้างสรรค์และสื่อสารแนวคิดได้ดี",
+                        "ควรเพิ่มเติมรายละเอียดและความเรียบร้อยของชิ้นงาน",
                       ].map((snippet) => (
                         <button
                           key={snippet}
@@ -1861,7 +1871,7 @@ export default function ScorebookTab() {
                               prev.trim() ? `${prev.trim()} ${snippet}` : snippet
                             )
                           }
-                          className="px-2 py-0.5 rounded-full bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200/80 text-[10px] font-semibold cursor-pointer transition-colors"
+                          className="px-2.5 py-1 rounded-md bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium cursor-pointer transition-colors"
                         >
                           + {snippet}
                         </button>
@@ -1877,58 +1887,62 @@ export default function ScorebookTab() {
                           handleSaveQuickGrade();
                         }
                       }}
-                      placeholder="เช่น ผลงานสวยงาม น้ำหนักแสงเงาชัดเจน..."
-                      className="w-full p-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-500 text-xs outline-none"
+                      placeholder="ระบุข้อเสนอแนะเชิงวิชาการหรือจุดที่ควรพัฒนาเพิ่มเติม..."
+                      className="w-full p-3 rounded-lg border border-slate-300 bg-white focus:border-slate-800 focus:ring-2 focus:ring-slate-900/10 text-xs text-slate-800 outline-none transition-all"
                     />
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
+                  {/* Formal Footer Action Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">
                     <button
                       type="button"
                       disabled={isQuickSaving}
                       onClick={() => {
                         const msg =
-                          "ภาพถ่ายผลงานยังไม่ชัดเจน / เอียงหรือตัดขอบไม่ครบ กรุณาวางใบงานในที่สว่าง ถ่ายให้ตรงเต็มแผ่น (หรือใช้โหมดดึง 4 มุมให้ตรง) แล้วส่งใหม่อีกครั้งนะครับ/ค่ะ";
+                          "ภาพถ่ายผลงานยังไม่ชัดเจนหรืออยู่ในมุมเอียง กรุณาจัดวางชิ้นงานในบริเวณที่มีแสงสว่างเพียงพอ ถ่ายภาพให้ตรงเต็มแผ่น และส่งเข้าระบบใหม่อีกครั้ง";
                         setQuickStatus("resubmit");
                         setQuickFeedback(msg);
                         handleSaveQuickGrade({ status: "resubmit", feedback: msg, score: "" });
                       }}
-                      className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95"
-                      title="ตั้งสถานะเป็น 'ให้ส่งแก้ไข' พร้อมข้อความแจ้งให้ถ่ายใหม่ทันทีใน 1 คลิก"
+                      className="px-3 py-2 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                      title="ตั้งสถานะเป็นส่งกลับเพื่อแก้ไข พร้อมข้อความแจ้งให้ถ่ายภาพใหม่"
                     >
-                      <span>📸 ตีกลับ: ภาพไม่ชัด/เอียง ให้ถ่ายใหม่</span>
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>ส่งกลับแก้ไข (ภาพไม่ชัด/เอียง)</span>
                     </button>
 
                     <div className="flex items-center gap-2 ml-auto">
                       <button
                         type="button"
                         onClick={() => setQuickGradeTarget(null)}
-                        className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-xs font-bold cursor-pointer"
+                        className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold cursor-pointer transition-colors"
                       >
                         ยกเลิก
                       </button>
                       <button
                         type="submit"
                         disabled={isQuickSaving}
-                        className="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-md shadow-orange-500/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95"
+                        className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                       >
                         <Save className="w-3.5 h-3.5" />
-                        <span>{isQuickSaving ? "กำลังบันทึก..." : "บันทึก"}</span>
+                        <span>{isQuickSaving ? "กำลังบันทึก..." : "บันทึกผล"}</span>
                       </button>
                       <button
                         type="button"
                         disabled={isQuickSaving}
                         onClick={() => handleSaveQuickGrade({ goNext: true })}
-                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95"
-                        title="บันทึกคะแนนคนนี้แล้วเปิดนักเรียนคนถัดไปที่รอตรวจทันที"
+                        className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                        title="บันทึกผลการประเมินแล้วเปิดรายการนักเรียนคนถัดไปทันที"
                       >
-                        <span>บันทึก &amp; คนถัดไป →</span>
+                        <span>บันทึกและตรวจถัดไป</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
                 </form>
               </>
             )}
+            </div>
           </div>
         </div>
       )}

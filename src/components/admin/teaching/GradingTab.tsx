@@ -1269,15 +1269,15 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
                       disabled={isSaving}
                       onClick={() => {
                         const msg =
-                          "ภาพถ่ายผลงานยังไม่ชัดเจน / เอียงหรือตัดขอบไม่ครบ กรุณาวางใบงานในที่สว่าง ถ่ายให้ตรงเต็มแผ่น (หรือใช้โหมดดึง 4 มุมให้ตรง) แล้วส่งใหม่อีกครั้งนะครับ/ค่ะ";
+                          "ภาพถ่ายผลงานยังไม่ชัดเจนหรืออยู่ในมุมเอียง กรุณาจัดวางชิ้นงานในบริเวณที่มีแสงสว่างเพียงพอ ถ่ายภาพให้ตรงเต็มแผ่น และส่งเข้าระบบใหม่อีกครั้ง";
                         setGradingStatus("resubmit");
                         setGradingFeedback(msg);
                         saveGradeWithValues("", "resubmit", msg);
                       }}
-                      className="px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer disabled:opacity-50"
-                      title="ตั้งสถานะเป็น 'ให้ส่งแก้ไขใหม่' พร้อมแจ้งให้ถ่ายภาพใหม่ทันที"
+                      className="px-3.5 py-2.5 rounded-lg bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+                      title="ตั้งสถานะเป็นส่งกลับเพื่อแก้ไข พร้อมข้อความแจ้งให้ถ่ายภาพใหม่"
                     >
-                      📸 ตีกลับ: ภาพไม่ชัด/เอียง ให้ถ่ายใหม่
+                      ส่งกลับแก้ไข (ภาพไม่ชัด/เอียง)
                     </button>
                     <div className="flex items-center gap-3 ml-auto">
                       <Button
