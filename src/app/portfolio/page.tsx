@@ -37,6 +37,7 @@ import {
 import { compressImage, fileToDataUrl } from "@/lib/image-compressor";
 import { swalToast, swalConfirm, swalSuccess } from "@/lib/swal";
 import StudentAccessGuard from "@/components/auth/StudentAccessGuard";
+import { syncAuthWithServer } from "@/lib/client-auth";
 import ImageEditorModal from "@/components/common/ImageEditorModal";
 import {
   PortfolioConfigSettings,
@@ -562,6 +563,10 @@ function PortfolioBuilderContent() {
     let isMounted = true;
     const initPortfolio = async () => {
       try {
+        const serverAuth = await syncAuthWithServer();
+        if (!serverAuth.authenticated && !serverAuth.isAdmin) {
+          return;
+        }
         const params = new URLSearchParams(window.location.search);
         const queryStudentId = (params.get("studentId") || "").trim();
         const role = localStorage.getItem("artroom_role") || "";

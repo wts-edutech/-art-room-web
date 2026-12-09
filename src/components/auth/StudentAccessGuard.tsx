@@ -81,32 +81,12 @@ export default function StudentAccessGuard({
           return;
         }
 
-        // 2. Client localStorage fallback
-        const localRole = localStorage.getItem("artroom_role");
-        const studentId = localStorage.getItem("artroom_student_id");
-        const authorName = localStorage.getItem("artroom_author_name");
-
-        if ((localRole === "student" && studentId) || localRole === "admin" || localRole === "teacher") {
-          setAuthState({
-            isLoading: false,
-            isStudent: true,
-            isGuest: false,
-            studentName: authorName || "นักเรียน",
-          });
-        } else if (localRole === "guest") {
-          setAuthState({
-            isLoading: false,
-            isStudent: false,
-            isGuest: true,
-            guestName: authorName || "ผู้เยี่ยมชม",
-          });
-        } else {
-          setAuthState({
-            isLoading: false,
-            isStudent: false,
-            isGuest: false,
-          });
-        }
+        // 2. Do NOT fall back to unverified localStorage when server says unauthenticated
+        setAuthState({
+          isLoading: false,
+          isStudent: false,
+          isGuest: false,
+        });
       } catch (err) {
         console.error("Access guard verification error:", err);
         setAuthState({

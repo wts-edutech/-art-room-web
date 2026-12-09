@@ -218,6 +218,15 @@ export async function syncAuthWithServer(): Promise<{
             false // DO NOT emit event here
           );
         }
+      } else if (!data.isAdmin) {
+        // Server confirmed no active session: purge any stale client identity so it never leaks
+        const hadStale =
+          Boolean(localStorage.getItem("artroom_student_id")) ||
+          Boolean(localStorage.getItem("artroom_role"));
+        clearAllAuthData();
+        if (hadStale) {
+          window.dispatchEvent(new Event("artroom_profile_updated"));
+        }
       }
 
       return data;
