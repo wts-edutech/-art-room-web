@@ -227,7 +227,7 @@ export default function ScorebookTab() {
   };
 
   const handleSaveQuickGrade = async () => {
-    if (!quickGradeTarget) return;
+    if (!quickGradeTarget || isQuickSaving) return;
     setIsQuickSaving(true);
     try {
       const payload: Record<string, any> = quickSubDetail?.id
@@ -1652,66 +1652,79 @@ export default function ScorebookTab() {
                 )}
 
                 {/* Score & Status Inputs */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleSaveQuickGrade();
+                  }}
+                  className="space-y-4"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <label className="text-xs font-bold text-gray-700 block mb-1">
+                        คะแนนที่ได้ (เต็ม {quickGradeTarget.assignment.maxScore || 10})
+                      </label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={0}
+                        max={quickGradeTarget.assignment.maxScore || 10}
+                        value={quickScore}
+                        onChange={(e) => setQuickScore(e.target.value)}
+                        className="w-full h-10 px-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-500 text-sm font-bold text-gray-900 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-gray-700 block mb-1">สถานะการตรวจ</label>
+                      <select
+                        value={quickStatus}
+                        onChange={(e) => setQuickStatus(e.target.value)}
+                        className="w-full h-10 px-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-500 text-xs font-bold text-gray-800 outline-none"
+                      >
+                        <option value="graded">✅ ตรวจแล้ว (ให้คะแนน)</option>
+                        <option value="resubmit">🔄 ให้ส่งแก้ไข (Resubmit)</option>
+                        <option value="pending">⏳ รอตรวจ (Pending)</option>
+                      </select>
+                    </div>
+                  </div>
+
                   <div>
                     <label className="text-xs font-bold text-gray-700 block mb-1">
-                      คะแนนที่ได้ (เต็ม {quickGradeTarget.assignment.maxScore || 10})
+                      ข้อเสนอแนะและคำติชมจากครู (Feedback)
                     </label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      min={0}
-                      max={quickGradeTarget.assignment.maxScore || 10}
-                      value={quickScore}
-                      onChange={(e) => setQuickScore(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-500 text-sm font-bold text-gray-900 outline-none"
+                    <textarea
+                      rows={2}
+                      value={quickFeedback}
+                      onChange={(e) => setQuickFeedback(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                          e.preventDefault();
+                          handleSaveQuickGrade();
+                        }
+                      }}
+                      placeholder="เช่น ผลงานสวยงาม น้ำหนักแสงเงาชัดเจน..."
+                      className="w-full p-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-500 text-xs outline-none"
                     />
                   </div>
-                  <div>
-                    <label className="text-xs font-bold text-gray-700 block mb-1">สถานะการตรวจ</label>
-                    <select
-                      value={quickStatus}
-                      onChange={(e) => setQuickStatus(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-500 text-xs font-bold text-gray-800 outline-none"
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                    <button
+                      type="button"
+                      onClick={() => setQuickGradeTarget(null)}
+                      className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-xs font-bold cursor-pointer"
                     >
-                      <option value="graded">✅ ตรวจแล้ว (ให้คะแนน)</option>
-                      <option value="resubmit">🔄 ให้ส่งแก้ไข (Resubmit)</option>
-                      <option value="pending">⏳ รอตรวจ (Pending)</option>
-                    </select>
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isQuickSaving}
+                      className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-md shadow-orange-500/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{isQuickSaving ? "กำลังบันทึก..." : "บันทึกคะแนน"}</span>
+                    </button>
                   </div>
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-gray-700 block mb-1">
-                    ข้อเสนอแนะและคำติชมจากครู (Feedback)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={quickFeedback}
-                    onChange={(e) => setQuickFeedback(e.target.value)}
-                    placeholder="เช่น ผลงานสวยงาม น้ำหนักแสงเงาชัดเจน..."
-                    className="w-full p-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-500 text-xs outline-none"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
-                  <button
-                    type="button"
-                    onClick={() => setQuickGradeTarget(null)}
-                    className="px-4 py-2.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-xs font-bold cursor-pointer"
-                  >
-                    ยกเลิก
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveQuickGrade}
-                    disabled={isQuickSaving}
-                    className="px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-md shadow-orange-500/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-95"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>{isQuickSaving ? "กำลังบันทึก..." : "บันทึกคะแนน"}</span>
-                  </button>
-                </div>
+                </form>
               </>
             )}
           </div>
