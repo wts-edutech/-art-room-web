@@ -567,22 +567,27 @@ function PortfolioBuilderContent() {
         if (!serverAuth.authenticated && !serverAuth.isAdmin) {
           return;
         }
+        // Purge any legacy unscoped portfolio key so old student data never leaks to admin/blank sessions
+        try {
+          localStorage.removeItem(STORAGE_KEY_PREFIX);
+        } catch {}
+
         const params = new URLSearchParams(window.location.search);
         const queryStudentId = (params.get("studentId") || "").trim();
-        const role = localStorage.getItem("artroom_role") || "";
-        const isTeacherOrAdmin = role === "admin" || role === "teacher";
+        const isTeacherOrAdmin = Boolean(serverAuth.isAdmin);
 
-        const localStudentId = (localStorage.getItem("artroom_student_id") || "").trim();
-        const targetStudentId = queryStudentId || localStudentId;
-        const name = (localStorage.getItem("artroom_author_name") || "").trim();
-        const classroom = (localStorage.getItem("artroom_classroom") || localStorage.getItem("artroom_student_grade") || "").trim();
-        const email = localStorage.getItem("artroom_author_email") || "";
-        const phone = localStorage.getItem("artroom_phone") || "";
-        const avatar = localStorage.getItem("artroom_avatar") || "";
+        const verifiedStudentId =
+          serverAuth.authenticated && serverAuth.user?.role === "student"
+            ? String(serverAuth.user.id || serverAuth.user.userId || "").trim()
+            : "";
+        const targetStudentId = isTeacherOrAdmin && queryStudentId ? queryStudentId : verifiedStudentId;
+        const name = verifiedStudentId ? String(serverAuth.user?.name || "").trim() : "";
+        const classroom = verifiedStudentId ? String(serverAuth.user?.classroom || "").trim() : "";
+        const email = verifiedStudentId ? (localStorage.getItem("artroom_author_email") || "") : "";
+        const phone = verifiedStudentId ? (localStorage.getItem("artroom_phone") || "") : "";
+        const avatar = verifiedStudentId ? String(serverAuth.user?.avatar || localStorage.getItem("artroom_avatar") || "") : "";
 
-        if (queryStudentId && queryStudentId !== localStudentId) {
-          setIsAdminViewing(true);
-        } else if (isTeacherOrAdmin && queryStudentId) {
+        if (isTeacherOrAdmin && queryStudentId && queryStudentId !== verifiedStudentId) {
           setIsAdminViewing(true);
         }
 
@@ -638,10 +643,9 @@ function PortfolioBuilderContent() {
           }
         }
 
-        // 2. Fallback to localStorage if not found on server yet
+        // 2. Fallback to localStorage ONLY when we have a verified targetStudentId
         if (!loadedFromServer && isMounted) {
-          const storageKey = getStudentStorageKey(targetStudentId);
-          const saved = localStorage.getItem(storageKey);
+          const saved = targetStudentId ? localStorage.getItem(getStudentStorageKey(targetStudentId)) : null;
 
           if (saved) {
             const parsed = JSON.parse(saved);
