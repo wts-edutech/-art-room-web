@@ -59,7 +59,10 @@ export default function GuidedCameraModal({
 
     async function startCamera() {
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-        setCameraError("อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับกล้องในเว็บ กรุณาใช้กล้องมือถือปกติแทน");
+        // Seamless fallback to native mobile camera in WebViews (e.g. LINE in-app browser)
+        stopStream();
+        onClose();
+        onFallbackNativeCamera();
         return;
       }
       try {
