@@ -61,7 +61,7 @@ export default function BackToTop() {
 
   return (
     <div
-      className={`fixed right-3.5 sm:right-6 bottom-20 lg:bottom-8 z-40 transition-all duration-300 ease-out select-none ${
+      className={`fixed right-2.5 sm:right-6 bottom-[74px] sm:bottom-20 lg:bottom-8 z-40 transition-all duration-300 ease-out select-none ${
         isVisible
           ? "opacity-100 scale-100 translate-y-0 pointer-events-auto"
           : "opacity-0 scale-75 translate-y-8 pointer-events-none"
@@ -90,12 +90,12 @@ export default function BackToTop() {
           </div>
         )}
 
-        {/* Die-cut Mascot Logo Button */}
+        {/* Die-cut Mascot Logo Button (compact on mobile so it never blocks text) */}
         <div 
-          className="relative transition-all duration-300 drop-shadow-[0_8px_16px_rgba(0,0,0,0.25)] hover:drop-shadow-[0_12px_24px_rgba(132,204,22,0.45)] group-hover:-translate-y-1.5"
+          className="relative transition-all duration-300 drop-shadow-[0_6px_12px_rgba(0,0,0,0.22)] hover:drop-shadow-[0_12px_24px_rgba(132,204,22,0.45)] group-hover:-translate-y-1.5 w-11 h-14 sm:w-[var(--mascot-w)] sm:h-[var(--mascot-h)]"
           style={{
-            width: `${mascotSettings.size || 64}px`,
-            height: `${Math.round((mascotSettings.size || 64) * 1.25)}px`,
+            ["--mascot-w" as any]: `${mascotSettings.size || 64}px`,
+            ["--mascot-h" as any]: `${Math.round((mascotSettings.size || 64) * 1.25)}px`,
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -135,25 +135,22 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Main Navigation Bar with Dynamic Sizing */}
+      {/* Main Navigation Bar with Dynamic Sizing (compact on mobile phones, full custom size sm+) */}
       <div 
-        className="max-w-[1700px] w-full mx-auto px-3 sm:px-4 lg:px-5 xl:px-8 py-1.5 flex items-center justify-between transition-all bg-white"
-        style={{ minHeight: `${Math.max(64, Math.min(140, sizePx + 14))}px`, backgroundColor: "#ffffff" }}
+        className="max-w-[1700px] w-full mx-auto px-3 sm:px-4 lg:px-5 xl:px-8 py-1.5 flex items-center justify-between transition-all bg-white min-h-[58px] sm:min-h-[var(--nav-min-h)]"
+        style={{ ["--nav-min-h" as any]: `${Math.max(64, Math.min(140, sizePx + 14))}px`, backgroundColor: "#ffffff" }}
       >
         
         {/* Logo Section — Prominent & Clearly Visible */}
         <div className="flex items-center gap-2 sm:gap-3 xl:gap-4 h-full min-w-0 flex-shrink-0">
-          <Link href="/" className="flex items-center gap-2.5 sm:gap-3.5 xl:gap-4 group min-w-0 flex-shrink-0 py-1">
+          <Link href="/" className="flex items-center gap-2 sm:gap-3.5 xl:gap-4 group min-w-0 flex-shrink-0 py-0.5 sm:py-1">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <div 
-              className={`relative flex items-center justify-center shrink-0 overflow-hidden bg-white ${
+              className={`relative flex items-center justify-center shrink-0 overflow-hidden bg-white w-11 h-11 sm:w-[var(--logo-size)] sm:h-[var(--logo-size)] ${
                 logoSettings.logoShape === "circle" ? "rounded-full" : logoSettings.logoShape === "square" ? "rounded-none" : "rounded-2xl"
               }`}
               style={{
-                width: `${sizePx}px`,
-                height: `${sizePx}px`,
-                maxWidth: "140px",
-                maxHeight: "140px",
+                ["--logo-size" as any]: `${Math.min(140, sizePx)}px`,
                 backgroundColor: "#ffffff",
               }}
             >

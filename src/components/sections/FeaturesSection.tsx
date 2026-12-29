@@ -34,7 +34,7 @@ export default function FeaturesSection() {
   ];
 
   return (
-    <section id="features" className="py-10 sm:py-16 md:py-24 bg-transparent">
+    <section id="features" className="py-7 sm:py-16 md:py-24 bg-transparent">
       <div className="container mx-auto px-3 sm:px-6">
         <div className="text-center max-w-3xl mx-auto mb-6 sm:mb-12 md:mb-16">
           <h2 className="text-2xl sm:text-4xl md:text-5xl font-bold font-heading text-gray-900 mb-2 sm:mb-4 tracking-tight">

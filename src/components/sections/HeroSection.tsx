@@ -90,7 +90,7 @@ export default function HeroSection() {
     <section
       className={`relative w-full flex flex-col xl:flex-row items-center justify-center overflow-hidden ${
         useFramedResponsive
-          ? "min-h-0 pt-0 pb-8 sm:pb-0 xl:min-h-[85vh] xl:pt-28 xl:pb-28"
+          ? "min-h-0 pt-0 pb-4 sm:pb-0 xl:min-h-[85vh] xl:pt-28 xl:pb-28"
           : "min-h-[75vh] md:min-h-[85vh] pt-10 pb-12 sm:pt-20 sm:pb-16 md:pt-28 md:pb-28"
       } ${
         isGradientMode ? getGradientPresetClass(bgSettings.gradientPreset) : "bg-transparent"
@@ -129,16 +129,16 @@ export default function HeroSection() {
             />
 
             {/* Centered Overlay Content inside the white middle between left & right characters */}
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-3 sm:px-6">
-              <div className="flex flex-col items-center max-w-[58%] sm:max-w-[58%] md:max-w-[58%] lg:max-w-[56%]">
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-2 sm:px-6">
+              <div className="flex flex-col items-center max-w-[53%] sm:max-w-[58%] md:max-w-[58%] lg:max-w-[56%]">
                 {/* School Badge */}
-                <span className="inline-flex items-center gap-1.5 py-0.5 px-2.5 sm:py-1.5 sm:px-4 md:py-1.5 md:px-5 rounded-full bg-red-50/95 text-red-600 font-medium text-[9px] sm:text-xs md:text-sm border border-red-200/80 shadow-xs backdrop-blur-xs select-none mb-1.5 sm:mb-3 md:mb-4">
-                  <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-red-600 animate-pulse" />
+                <span className="inline-flex items-center gap-1 sm:gap-1.5 py-0.5 px-2 sm:py-1.5 sm:px-4 md:py-1.5 md:px-5 rounded-full bg-red-50/95 text-red-600 font-medium text-[8px] min-[375px]:text-[9px] sm:text-xs md:text-sm border border-red-200/80 shadow-xs backdrop-blur-xs select-none mb-1 sm:mb-3 md:mb-4 whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-red-600 animate-pulse shrink-0" />
                   โรงเรียนวชิรธรรมสาธิต
                 </span>
 
                 {/* 2-Line Headline */}
-                <h1 className="text-[17px] min-[400px]:text-[20px] sm:text-2xl md:text-4xl lg:text-5xl font-bold font-heading text-gray-900 leading-[1.18] tracking-tight mb-0 sm:mb-2.5 md:mb-4">
+                <h1 className="text-[13px] min-[360px]:text-[14px] min-[400px]:text-[15.5px] min-[440px]:text-[17px] sm:text-2xl md:text-4xl lg:text-5xl font-bold font-heading text-gray-900 leading-[1.2] tracking-tight mb-0 sm:mb-2.5 md:mb-4">
                   พื้นที่รวบรวมไอเดีย <br />
                   <span className="text-[#ff0f39] bg-gradient-to-r from-red-600 via-rose-600 to-pink-600 bg-clip-text text-transparent">
                     กิจกรรม สื่อ เทคนิคการสอน
