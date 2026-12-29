@@ -118,40 +118,49 @@ export default function HeroSection() {
                 style={overlayStyle}
               />
             )}
+            {/* Subtle center radial spotlight: keeps left/right characters vivid while making center text razor-sharp */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 z-[1] pointer-events-none"
+              style={{
+                background:
+                  "radial-gradient(ellipse 58% 68% at 50% 52%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.65) 55%, rgba(255,255,255,0) 100%)",
+              }}
+            />
             {/* Smooth bottom white fade so there is never a hard horizontal seam */}
             <div
               aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-10 sm:h-16 md:h-24 z-[1] pointer-events-none"
+              className="absolute inset-x-0 bottom-0 h-10 sm:h-16 md:h-24 z-[2] pointer-events-none"
               style={{
                 background:
-                  "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 45%, rgba(255,255,255,0.88) 80%, #ffffff 100%)",
+                  "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.5) 48%, rgba(255,255,255,0.92) 82%, #ffffff 100%)",
               }}
             />
 
             {/* Centered Overlay Content inside the white middle between left & right characters */}
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-2 sm:px-6">
-              <div className="flex flex-col items-center max-w-[53%] sm:max-w-[58%] md:max-w-[58%] lg:max-w-[56%]">
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-3 sm:px-6">
+              <div className="flex flex-col items-center max-w-[74%] sm:max-w-[62%] md:max-w-[60%] lg:max-w-[58%]">
                 {/* School Badge */}
-                <span className="inline-flex items-center gap-1 sm:gap-1.5 py-0.5 px-2 sm:py-1.5 sm:px-4 md:py-1.5 md:px-5 rounded-full bg-red-50/95 text-red-600 font-medium text-[8px] min-[375px]:text-[9px] sm:text-xs md:text-sm border border-red-200/80 shadow-xs backdrop-blur-xs select-none mb-1 sm:mb-3 md:mb-4 whitespace-nowrap">
+                <span className="inline-flex items-center gap-1.5 py-1 px-3 sm:py-1.5 sm:px-4 md:py-1.5 md:px-5 rounded-full bg-red-50/95 text-red-600 font-semibold text-[10px] min-[375px]:text-[11px] sm:text-xs md:text-sm border border-red-200/90 shadow-xs backdrop-blur-xs select-none mb-1.5 sm:mb-3 md:mb-4 whitespace-nowrap">
                   <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-red-600 animate-pulse shrink-0" />
                   โรงเรียนวชิรธรรมสาธิต
                 </span>
 
-                {/* 2-Line Headline */}
-                <h1 className="text-[13px] min-[360px]:text-[14px] min-[400px]:text-[15.5px] min-[440px]:text-[17px] sm:text-2xl md:text-4xl lg:text-5xl font-bold font-heading text-gray-900 leading-[1.2] tracking-tight mb-0 sm:mb-2.5 md:mb-4">
+                {/* 2-Line Headline — Bold, prominent & razor-sharp on every phone and iPad */}
+                <h1 className="text-[19px] min-[360px]:text-[21px] min-[400px]:text-[23px] min-[440px]:text-[25px] sm:text-3xl md:text-4xl lg:text-5xl font-extrabold font-heading text-gray-950 leading-[1.22] tracking-tight mb-0 sm:mb-2.5 md:mb-4 [text-shadow:0_2px_12px_rgba(255,255,255,0.98)]">
                   พื้นที่รวบรวมไอเดีย <br />
-                  <span className="text-[#ff0f39] bg-gradient-to-r from-red-600 via-rose-600 to-pink-600 bg-clip-text text-transparent">
+                  <span className="text-[#e11d48] bg-gradient-to-r from-red-600 via-rose-600 to-pink-600 bg-clip-text text-transparent drop-shadow-[0_1px_8px_rgba(255,255,255,0.95)]">
                     กิจกรรม สื่อ เทคนิคการสอน
                   </span>
                 </h1>
 
                 {/* Subtitle (shown inside image on tablet/iPad sm+ ; shown cleanly below on small phones) */}
-                <p className="hidden sm:block text-[11px] md:text-sm lg:text-base text-gray-600 leading-relaxed font-light mb-3 md:mb-5 max-w-xl">
+                <p className="hidden sm:block text-xs md:text-sm lg:text-base text-gray-700 leading-relaxed font-normal mb-3 md:mb-5 max-w-xl">
                   เว็บไซต์สำหรับสื่อการเรียนการสอนศิลปะรูปแบบออนไลน์ ที่สามารถเรียนรู้เทคนิคการสร้างสรรค์ผลงานศิลปะได้หลายประเภท เช่น{" "}
-                  <span className="inline-block whitespace-nowrap font-normal text-gray-800">สีน้ำ</span>{" "}
-                  <span className="inline-block whitespace-nowrap font-normal text-gray-800">สีไม้</span>{" "}
-                  <span className="inline-block whitespace-nowrap font-normal text-gray-800">สีโปสเตอร์</span> และ
-                  <span className="inline-block whitespace-nowrap font-normal text-gray-800">วาดเส้นด้วยดินสอ EE</span>
+                  <span className="inline-block whitespace-nowrap font-semibold text-gray-900">สีน้ำ</span>{" "}
+                  <span className="inline-block whitespace-nowrap font-semibold text-gray-900">สีไม้</span>{" "}
+                  <span className="inline-block whitespace-nowrap font-semibold text-gray-900">สีโปสเตอร์</span> และ
+                  <span className="inline-block whitespace-nowrap font-semibold text-gray-900">วาดเส้นด้วยดินสอ EE</span>
                 </p>
 
                 {/* Action Buttons (shown inside image on tablet/iPad sm+) */}
@@ -193,13 +202,13 @@ export default function HeroSection() {
           </div>
 
           {/* Mobile-only (< 640px) Subtitle + Full-Width Tappable Buttons directly beneath the framed artwork */}
-          <div className="sm:hidden w-full px-5 pt-2 pb-2 flex flex-col items-center text-center bg-white">
-            <p className="text-xs text-gray-600 mb-4 leading-relaxed font-light max-w-md">
+          <div className="sm:hidden w-full px-5 pt-2.5 pb-2 flex flex-col items-center text-center bg-white">
+            <p className="text-[13px] text-gray-700 mb-4 leading-relaxed font-normal max-w-md">
               เว็บไซต์สำหรับสื่อการเรียนการสอนศิลปะรูปแบบออนไลน์ ที่สามารถเรียนรู้เทคนิคการสร้างสรรค์ผลงานศิลปะได้หลายประเภท เช่น{" "}
-              <span className="inline-block whitespace-nowrap font-normal text-gray-800">สีน้ำ</span>{" "}
-              <span className="inline-block whitespace-nowrap font-normal text-gray-800">สีไม้</span>{" "}
-              <span className="inline-block whitespace-nowrap font-normal text-gray-800">สีโปสเตอร์</span> และ
-              <span className="inline-block whitespace-nowrap font-normal text-gray-800">วาดเส้นด้วยดินสอ EE</span>
+              <span className="inline-block whitespace-nowrap font-semibold text-gray-900">สีน้ำ</span>{" "}
+              <span className="inline-block whitespace-nowrap font-semibold text-gray-900">สีไม้</span>{" "}
+              <span className="inline-block whitespace-nowrap font-semibold text-gray-900">สีโปสเตอร์</span> และ
+              <span className="inline-block whitespace-nowrap font-semibold text-gray-900">วาดเส้นด้วยดินสอ EE</span>
             </p>
 
             <div className="flex flex-col items-center justify-center gap-2.5 w-full max-w-sm">
