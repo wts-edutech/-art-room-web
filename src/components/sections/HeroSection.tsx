@@ -111,16 +111,37 @@ export default function HeroSection() {
               style={overlayStyle}
             />
           )}
+          {/* Smooth bottom fade into white section below (eliminates hard seam) */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-28 sm:h-36 md:h-44 z-[1] pointer-events-none"
+            style={{
+              background:
+                "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.35) 40%, rgba(255,255,255,0.82) 78%, #ffffff 100%)",
+            }}
+          />
         </>
       ) : (
         /* Subtle Grid Background Pattern */
-        <div
-          className={`absolute inset-0 z-0 bg-[size:3rem_3rem] sm:bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] pointer-events-none ${
-            isLightText
-              ? "bg-[linear-gradient(to_right,rgba(255,255,255,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.08)_1px,transparent_1px)]"
-              : "bg-[linear-gradient(to_right,#f0f0f0_1px,transparent_1px),linear-gradient(to_bottom,#f0f0f0_1px,transparent_1px)]"
-          }`}
-        />
+        <>
+          <div
+            className={`absolute inset-0 z-0 bg-[size:3rem_3rem] sm:bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] pointer-events-none ${
+              isLightText
+                ? "bg-[linear-gradient(to_right,rgba(255,255,255,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.08)_1px,transparent_1px)]"
+                : "bg-[linear-gradient(to_right,#f0f0f0_1px,transparent_1px),linear-gradient(to_bottom,#f0f0f0_1px,transparent_1px)]"
+            }`}
+          />
+          {isGradientMode && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-24 sm:h-32 z-[1] pointer-events-none"
+              style={{
+                background:
+                  "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.5) 55%, #ffffff 100%)",
+              }}
+            />
+          )}
+        </>
       )}
 
       <div className="container mx-auto px-4 sm:px-6 relative z-10 flex flex-col items-center text-center max-w-5xl">

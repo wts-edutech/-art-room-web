@@ -194,11 +194,10 @@ export default function HeroBgSettingsSection() {
     <div className="space-y-6">
       {statusMessage && (
         <div
-          className={`p-4 rounded-2xl border flex items-center gap-3 text-sm font-medium animate-in fade-in duration-300 ${
-            statusMessage.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-              : "bg-red-50 text-red-800 border-red-200"
-          }`}
+          className={`p-4 rounded-2xl border flex items-center gap-3 text-sm font-medium animate-in fade-in duration-300 ${statusMessage.type === "success"
+            ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+            : "bg-red-50 text-red-800 border-red-200"
+            }`}
         >
           {statusMessage.type === "success" ? (
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
@@ -238,9 +237,8 @@ export default function HeroBgSettingsSection() {
 
         {/* Preview Canvas */}
         <div
-          className={`relative overflow-hidden rounded-2xl border border-gray-200 min-h-[280px] sm:min-h-[320px] flex items-center justify-center px-6 py-10 text-center ${
-            isGradientMode ? getGradientPresetClass(settings.gradientPreset) : "bg-white"
-          }`}
+          className={`relative overflow-hidden rounded-2xl border border-gray-200 min-h-[280px] sm:min-h-[320px] flex items-center justify-center px-6 py-10 text-center ${isGradientMode ? getGradientPresetClass(settings.gradientPreset) : "bg-white"
+            }`}
         >
           {hasCustomImage ? (
             <>
@@ -259,33 +257,38 @@ export default function HeroBgSettingsSection() {
               {overlayStyle && (
                 <div className="absolute inset-0 z-0 pointer-events-none" style={overlayStyle} />
               )}
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-16 sm:h-20 z-[1] pointer-events-none"
+                style={{
+                  background:
+                    "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 48%, rgba(255,255,255,0.88) 82%, #ffffff 100%)",
+                }}
+              />
             </>
           ) : (
             <div
-              className={`absolute inset-0 z-0 bg-[size:2.5rem_2.5rem] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_50%,#000_70%,transparent_100%)] pointer-events-none ${
-                isLightText
-                  ? "bg-[linear-gradient(to_right,rgba(255,255,255,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.08)_1px,transparent_1px)]"
-                  : "bg-[linear-gradient(to_right,#f0f0f0_1px,transparent_1px),linear-gradient(to_bottom,#f0f0f0_1px,transparent_1px)]"
-              }`}
+              className={`absolute inset-0 z-0 bg-[size:2.5rem_2.5rem] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_50%,#000_70%,transparent_100%)] pointer-events-none ${isLightText
+                ? "bg-[linear-gradient(to_right,rgba(255,255,255,0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.08)_1px,transparent_1px)]"
+                : "bg-[linear-gradient(to_right,#f0f0f0_1px,transparent_1px),linear-gradient(to_bottom,#f0f0f0_1px,transparent_1px)]"
+                }`}
             />
           )}
 
           <div className="relative z-10 flex flex-col items-center max-w-2xl">
             <span
-              className={`inline-flex items-center gap-1.5 py-1.5 px-4 rounded-full font-medium text-[11px] border mb-4 backdrop-blur-sm ${
-                isLightText
-                  ? "bg-white/15 text-white border-white/30"
-                  : "bg-red-50/90 text-red-600 border-red-200/80"
-              }`}
+              className={`inline-flex items-center gap-1.5 py-1.5 px-4 rounded-full font-medium text-[11px] border mb-4 backdrop-blur-sm ${isLightText
+                ? "bg-white/15 text-white border-white/30"
+                : "bg-red-50/90 text-red-600 border-red-200/80"
+                }`}
             >
               <span className={`w-1.5 h-1.5 rounded-full ${isLightText ? "bg-rose-300" : "bg-red-600"}`} />
               โรงเรียนวชิรธรรมสาธิต
             </span>
 
             <h4
-              className={`text-2xl sm:text-4xl font-bold leading-tight mb-3 ${
-                isLightText ? "text-white drop-shadow-sm" : "text-gray-900"
-              }`}
+              className={`text-2xl sm:text-4xl font-bold leading-tight mb-3 ${isLightText ? "text-white drop-shadow-sm" : "text-gray-900"
+                }`}
             >
               พื้นที่รวบรวมไอเดีย
               <br />
@@ -301,9 +304,8 @@ export default function HeroBgSettingsSection() {
             </h4>
 
             <p
-              className={`text-xs sm:text-sm max-w-lg mb-5 ${
-                isLightText ? "text-white/90" : "text-gray-600"
-              }`}
+              className={`text-xs sm:text-sm max-w-lg mb-5 ${isLightText ? "text-white/90" : "text-gray-600"
+                }`}
             >
               เว็บไซต์สำหรับสื่อการเรียนการสอนศิลปะรูปแบบออนไลน์ สีน้ำ สีไม้ สีโปสเตอร์ และวาดเส้น
             </p>
@@ -366,16 +368,14 @@ export default function HeroBgSettingsSection() {
                 key={item.id}
                 type="button"
                 onClick={() => setSettings((prev) => ({ ...prev, mode: item.id }))}
-                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
-                  active
-                    ? "border-red-500 bg-red-50/70 ring-2 ring-red-500/20"
-                    : "border-gray-200 hover:border-gray-300 bg-white"
-                }`}
+                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3 ${active
+                  ? "border-red-500 bg-red-50/70 ring-2 ring-red-500/20"
+                  : "border-gray-200 hover:border-gray-300 bg-white"
+                  }`}
               >
                 <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                    active ? "bg-red-600 text-white" : "bg-gray-100 text-gray-600"
-                  }`}
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${active ? "bg-red-600 text-white" : "bg-gray-100 text-gray-600"
+                    }`}
                 >
                   <Icon className="w-4 h-4" />
                 </div>
@@ -499,11 +499,10 @@ export default function HeroBgSettingsSection() {
                           textTheme: opt.id === "black" || opt.id === "red" ? "light" : opt.id === "white" ? "dark" : prev.textTheme,
                         }))
                       }
-                      className={`py-2 px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                        settings.overlayColor === opt.id
-                          ? "border-red-500 bg-white text-red-700 shadow-2xs"
-                          : "border-gray-200 bg-white/60 text-gray-600 hover:bg-white"
-                      }`}
+                      className={`py-2 px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${settings.overlayColor === opt.id
+                        ? "border-red-500 bg-white text-red-700 shadow-2xs"
+                        : "border-gray-200 bg-white/60 text-gray-600 hover:bg-white"
+                        }`}
                     >
                       <span className={`w-3 h-3 rounded-full shrink-0 ${opt.dot}`} />
                       {opt.label}
@@ -564,11 +563,10 @@ export default function HeroBgSettingsSection() {
                       key={pos.id}
                       type="button"
                       onClick={() => setSettings((prev) => ({ ...prev, objectPosition: pos.id }))}
-                      className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
-                        settings.objectPosition === pos.id
-                          ? "border-red-500 bg-white text-red-700 shadow-2xs"
-                          : "border-gray-200 bg-white/60 text-gray-600 hover:bg-white"
-                      }`}
+                      className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${settings.objectPosition === pos.id
+                        ? "border-red-500 bg-white text-red-700 shadow-2xs"
+                        : "border-gray-200 bg-white/60 text-gray-600 hover:bg-white"
+                        }`}
                     >
                       {pos.label}
                     </button>
@@ -597,11 +595,10 @@ export default function HeroBgSettingsSection() {
                         textTheme: preset.recommendedTextTheme,
                       }))
                     }
-                    className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-3 ${
-                      active
-                        ? "border-red-500 ring-2 ring-red-500/20 bg-red-50/40"
-                        : "border-gray-200 hover:border-gray-300 bg-white"
-                    }`}
+                    className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-3 ${active
+                      ? "border-red-500 ring-2 ring-red-500/20 bg-red-50/40"
+                      : "border-gray-200 hover:border-gray-300 bg-white"
+                      }`}
                   >
                     <div
                       className={`w-12 h-12 rounded-xl border border-black/10 shrink-0 ${preset.className}`}
@@ -625,11 +622,10 @@ export default function HeroBgSettingsSection() {
               <button
                 type="button"
                 onClick={() => setSettings((prev) => ({ ...prev, textTheme: "dark" }))}
-                className={`py-2.5 px-4 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all ${
-                  settings.textTheme === "dark"
-                    ? "border-red-500 bg-red-50 text-red-700"
-                    : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
-                }`}
+                className={`py-2.5 px-4 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all ${settings.textTheme === "dark"
+                  ? "border-red-500 bg-red-50 text-red-700"
+                  : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                  }`}
               >
                 <Sun className="w-4 h-4" />
                 ตัวหนังสือสีเข้ม (พื้นสว่าง)
@@ -637,11 +633,10 @@ export default function HeroBgSettingsSection() {
               <button
                 type="button"
                 onClick={() => setSettings((prev) => ({ ...prev, textTheme: "light" }))}
-                className={`py-2.5 px-4 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all ${
-                  settings.textTheme === "light"
-                    ? "border-red-500 bg-red-50 text-red-700"
-                    : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
-                }`}
+                className={`py-2.5 px-4 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all ${settings.textTheme === "light"
+                  ? "border-red-500 bg-red-50 text-red-700"
+                  : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                  }`}
               >
                 <Moon className="w-4 h-4" />
                 ตัวหนังสือสีขาว (พื้นเข้ม)
