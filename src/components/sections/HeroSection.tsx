@@ -82,13 +82,13 @@ export default function HeroSection() {
   const isLightText = (hasCustomImage || isGradientMode) && bgSettings.textTheme === "light";
   const overlayStyle = hasCustomImage ? getOverlayStyle(bgSettings.overlayColor, bgSettings.overlayOpacity) : null;
 
-  const useMobileBanner = hasCustomImage && !isLightText;
+  const useCompactBanner = hasCustomImage && !isLightText;
 
   return (
     <section
-      className={`relative w-full flex flex-col md:flex-row items-center justify-center overflow-hidden ${
-        useMobileBanner
-          ? "min-h-0 pt-0 pb-10 sm:pb-14 md:min-h-[85vh] md:pt-28 md:pb-28"
+      className={`relative w-full flex flex-col xl:flex-row items-center justify-center overflow-hidden ${
+        useCompactBanner
+          ? "min-h-0 pt-0 pb-10 sm:pb-14 xl:min-h-[85vh] xl:pt-28 xl:pb-28"
           : "min-h-[75vh] md:min-h-[85vh] pt-10 pb-12 sm:pt-20 sm:pb-16 md:pt-28 md:pb-28"
       } ${
         isGradientMode ? getGradientPresetClass(bgSettings.gradientPreset) : "bg-transparent"
@@ -97,9 +97,9 @@ export default function HeroSection() {
       {/* Background Layer */}
       {hasCustomImage ? (
         <>
-          {/* Mobile Banner (for light-theme images so left/right artwork is never cropped off on phones) */}
-          {useMobileBanner && (
-            <div className="relative w-full md:hidden overflow-hidden select-none">
+          {/* Mobile & iPad/Tablet Banner (< 1280px): shows full 16:9 artwork without cropping left/right characters */}
+          {useCompactBanner && (
+            <div className="relative w-full xl:hidden overflow-hidden select-none bg-white">
               <img
                 src={bgSettings.imageUrl}
                 alt=""
@@ -116,7 +116,7 @@ export default function HeroSection() {
               )}
               <div
                 aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-14 pointer-events-none"
+                className="absolute inset-x-0 bottom-0 h-10 sm:h-14 pointer-events-none"
                 style={{
                   background:
                     "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.65) 60%, #ffffff 100%)",
@@ -125,7 +125,7 @@ export default function HeroSection() {
             </div>
           )}
 
-          {/* Desktop Full-Bleed Background (and Mobile when dark/light-text theme) */}
+          {/* Desktop Full-Bleed Background (1280px+ or dark/light-text theme on all screens) */}
           <img
             src={bgSettings.imageUrl}
             alt=""
@@ -136,20 +136,20 @@ export default function HeroSection() {
                 ? { filter: `blur(${bgSettings.blur}px)`, transform: "scale(1.06)" }
                 : undefined
             }
-            className={`${useMobileBanner ? "hidden md:block" : "block"} absolute inset-0 z-0 w-full h-full object-cover pointer-events-none select-none transition-opacity duration-500 ${getObjectPositionClass(
+            className={`${useCompactBanner ? "hidden xl:block" : "block"} absolute inset-0 z-0 w-full h-full object-cover pointer-events-none select-none transition-opacity duration-500 ${getObjectPositionClass(
               bgSettings.objectPosition
             )}`}
           />
           {overlayStyle && (
             <div
-              className={`${useMobileBanner ? "hidden md:block" : "block"} absolute inset-0 z-0 pointer-events-none transition-colors duration-300`}
+              className={`${useCompactBanner ? "hidden xl:block" : "block"} absolute inset-0 z-0 pointer-events-none transition-colors duration-300`}
               style={overlayStyle}
             />
           )}
           {/* Smooth bottom fade into white section below (eliminates hard seam) */}
           <div
             aria-hidden="true"
-            className={`${useMobileBanner ? "hidden md:block" : "block"} absolute inset-x-0 bottom-0 h-28 sm:h-36 md:h-44 z-[1] pointer-events-none`}
+            className={`${useCompactBanner ? "hidden xl:block" : "block"} absolute inset-x-0 bottom-0 h-28 sm:h-36 md:h-44 z-[1] pointer-events-none`}
             style={{
               background:
                 "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.35) 40%, rgba(255,255,255,0.82) 78%, #ffffff 100%)",
@@ -181,7 +181,7 @@ export default function HeroSection() {
 
       <div
         className={`container mx-auto px-4 sm:px-6 relative z-10 flex flex-col items-center text-center max-w-5xl ${
-          useMobileBanner ? "-mt-5 md:mt-0" : ""
+          useCompactBanner ? "-mt-3 sm:-mt-5 lg:-mt-8 xl:mt-0" : ""
         }`}
       >
         {/* 1. School Name Capsule Badge */}
