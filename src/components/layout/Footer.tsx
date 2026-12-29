@@ -19,7 +19,7 @@ export default function Footer() {
   }, []);
 
   return (
-    <footer className="bg-white border-t border-gray-100 py-8">
+    <footer className="bg-white border-t border-gray-100 pt-8 pb-24 lg:pb-8">
       <div className="container mx-auto px-4 sm:px-6 max-w-7xl">
         {/* Brand & Visitor Counter */}
         <div className="flex flex-col md:flex-row items-center justify-between gap-6 pb-6 border-b border-gray-100">

@@ -121,7 +121,7 @@ export default function ProfilePageClient() {
   return (
     <>
       <Navbar />
-      <main className="min-h-screen bg-white pt-28 pb-20 px-4 sm:px-6">
+      <main className="min-h-screen bg-white pt-6 sm:pt-10 pb-20 px-4 sm:px-6">
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Breadcrumb Navigation */}
           <div className="flex items-center gap-2 text-xs text-gray-400 font-normal">

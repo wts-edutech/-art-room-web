@@ -78,7 +78,7 @@ export default function AwardsPage() {
   return (
     <>
       <Navbar />
-      <main className="flex-1 flex flex-col pt-20 sm:pt-24 min-h-screen bg-white">
+      <main className="flex-1 flex flex-col pt-5 sm:pt-10 min-h-screen bg-white">
         
         {/* Admin Preview Notice Bar when hidden */}
         {!isAwardsEnabled && isAdmin && (

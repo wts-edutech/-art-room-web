@@ -9,7 +9,7 @@ export default function ArtworksPage() {
       <Navbar />
       <main className="flex-1 flex flex-col min-h-screen bg-white">
         {/* Hero Section */}
-        <section className="relative pt-20 sm:pt-32 pb-6 sm:pb-20 overflow-hidden">
+        <section className="relative pt-6 sm:pt-14 pb-6 sm:pb-16 overflow-hidden">
           {/* Abstract Background Elements */}
           <div className="absolute top-0 inset-x-0 h-full overflow-hidden z-0">
             <div className="absolute -top-40 -right-40 w-[500px] h-[500px] bg-gradient-to-br from-pink-400/20 to-orange-400/20 rounded-full blur-3xl mix-blend-multiply opacity-70 animate-pulse"></div>

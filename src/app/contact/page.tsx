@@ -6,7 +6,7 @@ export default function ContactPage() {
   return (
     <>
       <Navbar />
-      <main className="flex-1 flex flex-col pt-20 sm:pt-24 min-h-screen bg-white">
+      <main className="flex-1 flex flex-col pt-5 sm:pt-10 min-h-screen bg-white">
         <div className="container mx-auto px-4 sm:px-6 max-w-4xl py-6 sm:py-16 flex-1 flex flex-col items-center justify-center">
           
           <div className="text-center mb-6 sm:mb-10">

@@ -397,7 +397,7 @@ export default function TeachersPageClient({ initialTeacher }: TeachersPageClien
   return (
     <>
       <Navbar />
-      <main className="flex-1 flex flex-col pt-20 sm:pt-24 min-h-screen bg-slate-50/60 text-gray-800 relative selection:bg-orange-500 selection:text-white overflow-hidden">
+      <main className="flex-1 flex flex-col pt-5 sm:pt-10 min-h-screen bg-slate-50/60 text-gray-800 relative selection:bg-orange-500 selection:text-white overflow-hidden">
         
         {/* Dynamic Studio Grid & Light Aura Background */}
         <div className="absolute inset-0 bg-[radial-gradient(#f97316_0.75px,transparent_0.75px)] [background-size:24px_24px] opacity-[0.12] pointer-events-none" />

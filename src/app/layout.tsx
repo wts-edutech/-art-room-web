@@ -85,10 +85,16 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
+        url: "/images/hero-bg-artroom.jpg",
+        width: 1200,
+        height: 675,
+        alt: "Art Room โรงเรียนวชิรธรรมสาธิต",
+      },
+      {
         url: "/artroom-logo.png",
         width: 800,
         height: 800,
-        alt: "Art Room วชิรธรรมสาธิต",
+        alt: "โลโก้ Art Room วชิรธรรมสาธิต",
       },
     ],
   },
@@ -97,7 +103,7 @@ export const metadata: Metadata = {
     title: "Art Room - โรงเรียนวชิรธรรมสาธิต",
     description:
       "เว็บไซต์สำหรับสื่อการเรียนการสอนศิลปะรูปแบบออนไลน์ โรงเรียนวชิรธรรมสาธิต",
-    images: ["/artroom-logo.png"],
+    images: ["/images/hero-bg-artroom.jpg"],
   },
   icons: {
     icon: "/favicon.ico",

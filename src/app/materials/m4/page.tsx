@@ -110,7 +110,7 @@ export default function M4MaterialsPage() {
       )}
 
       <ProtectedRoute studentOnly={true}>
-        <main className="flex-1 flex flex-col pt-32 pb-24 bg-white">
+        <main className="flex-1 flex flex-col pt-6 sm:pt-12 pb-24 bg-white">
           <div className="container mx-auto px-4 sm:px-6 max-w-7xl">
             <div className="text-center mb-16">
               <h1 className="text-4xl md:text-5xl font-bold font-heading text-gray-900 mb-6 tracking-tight">

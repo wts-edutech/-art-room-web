@@ -244,7 +244,7 @@ export default function MePage() {
   return (
     <>
       <Navbar />
-      <main className="flex-1 flex flex-col pt-16 sm:pt-24 pb-4 px-4 sm:px-6 max-w-2xl mx-auto w-full">
+      <main className="flex-1 flex flex-col pt-5 sm:pt-8 pb-4 px-4 sm:px-6 max-w-2xl mx-auto w-full">
         
         {/* ===== PROFILE SECTION ===== */}
         <section className="bg-gradient-to-br from-orange-50/80 via-amber-50/40 to-white rounded-2xl sm:rounded-3xl border border-orange-200/80 p-4 sm:p-6 mb-4">
