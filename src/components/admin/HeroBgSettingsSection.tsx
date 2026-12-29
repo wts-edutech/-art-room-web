@@ -200,6 +200,8 @@ export default function HeroBgSettingsSection() {
   const overlayStyle = hasCustomImage ? getOverlayStyle(settings.overlayColor, settings.overlayOpacity) : null;
 
   const desktopTitleSize = settings.desktopTitleSize ?? 76;
+  const desktopHeight = settings.desktopHeight ?? 92;
+  const desktopImageFit = settings.desktopImageFit || "cover";
   const tabletTitleSize = settings.tabletTitleSize ?? 38;
   const mobileTitleSize = settings.mobileTitleSize ?? 23;
   const mobileTitleWidth = settings.mobileTitleWidth ?? 78;
@@ -309,7 +311,8 @@ export default function HeroBgSettingsSection() {
               </div>
 
               <div
-                className={`relative overflow-hidden min-h-[340px] flex items-center justify-center px-8 py-12 text-center ${
+                style={{ minHeight: `${Math.round(desktopHeight * 4.6)}px` }}
+                className={`relative overflow-hidden flex items-center justify-center px-8 py-12 text-center transition-all ${
                   isGradientMode ? getGradientPresetClass(settings.gradientPreset) : "bg-white"
                 }`}
               >
@@ -323,7 +326,9 @@ export default function HeroBgSettingsSection() {
                           ? { filter: `blur(${settings.blur}px)`, transform: "scale(1.06)" }
                           : undefined
                       }
-                      className={`absolute inset-0 z-0 w-full h-full object-cover pointer-events-none select-none ${getObjectPositionClass(
+                      className={`absolute inset-0 z-0 w-full h-full ${
+                        desktopImageFit === "contain" ? "object-contain" : "object-cover"
+                      } pointer-events-none select-none ${getObjectPositionClass(
                         settings.objectPosition
                       )}`}
                     />
@@ -637,7 +642,25 @@ export default function HeroBgSettingsSection() {
           </div>
 
           {previewDevice === "desktop" && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-gray-700">ความสูงของภาพหน้าแรก (ยาว/สูงขึ้น)</label>
+                  <span className="text-xs font-mono font-bold text-red-600">{desktopHeight} vh</span>
+                </div>
+                <input
+                  type="range"
+                  min={55}
+                  max={115}
+                  step={5}
+                  value={desktopHeight}
+                  onChange={(e) =>
+                    setSettings((prev) => ({ ...prev, desktopHeight: Number(e.target.value) }))
+                  }
+                  className="w-full accent-red-600 cursor-pointer"
+                />
+              </div>
+
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-gray-700">ขนาดหัวข้อบนคอมพิวเตอร์</label>
@@ -654,6 +677,34 @@ export default function HeroBgSettingsSection() {
                   }
                   className="w-full accent-red-600 cursor-pointer"
                 />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-gray-700 block">การจัดสัดส่วนภาพพื้นหลัง</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSettings((prev) => ({ ...prev, desktopImageFit: "cover" }))}
+                    className={`py-1.5 px-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                      desktopImageFit === "cover"
+                        ? "border-red-500 bg-white text-red-700 shadow-2xs"
+                        : "border-gray-200 bg-white/60 text-gray-600 hover:bg-white"
+                    }`}
+                  >
+                    เต็มกรอบ (Cover)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSettings((prev) => ({ ...prev, desktopImageFit: "contain" }))}
+                    className={`py-1.5 px-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                      desktopImageFit === "contain"
+                        ? "border-red-500 bg-white text-red-700 shadow-2xs"
+                        : "border-gray-200 bg-white/60 text-gray-600 hover:bg-white"
+                    }`}
+                  >
+                    เต็มใบไม่ตัดหัว
+                  </button>
+                </div>
               </div>
             </div>
           )}

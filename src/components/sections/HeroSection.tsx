@@ -84,6 +84,8 @@ export default function HeroSection() {
   const overlayStyle = hasCustomImage ? getOverlayStyle(bgSettings.overlayColor, bgSettings.overlayOpacity) : null;
 
   const desktopTitlePx = bgSettings.desktopTitleSize ?? 76;
+  const desktopHeightVh = bgSettings.desktopHeight ?? 92;
+  const desktopImageFit = bgSettings.desktopImageFit || "cover";
   const tabletTitlePx = bgSettings.tabletTitleSize ?? 38;
   const mobileTitlePx = bgSettings.mobileTitleSize ?? 23;
   const mobileTitleW = bgSettings.mobileTitleWidth ?? 78;
@@ -100,13 +102,14 @@ export default function HeroSection() {
         ["--hero-title-mobile" as any]: `${mobileTitlePx}px`,
         ["--hero-title-tablet" as any]: `${tabletTitlePx}px`,
         ["--hero-title-desktop" as any]: `${desktopTitlePx}px`,
+        ["--hero-desktop-h" as any]: `${desktopHeightVh}vh`,
         ["--hero-mobile-w" as any]: `${mobileTitleW}%`,
         ["--hero-mobile-y" as any]: `${mobileOffsetY}px`,
       }}
       className={`relative w-full flex flex-col xl:flex-row items-center justify-center overflow-hidden ${
         useFramedResponsive
-          ? "min-h-0 pt-0 pb-4 sm:pb-0 xl:min-h-[85vh] xl:pt-28 xl:pb-28"
-          : "min-h-[75vh] md:min-h-[85vh] pt-10 pb-12 sm:pt-20 sm:pb-16 md:pt-28 md:pb-28"
+          ? "min-h-0 pt-0 pb-4 sm:pb-0 xl:min-h-[var(--hero-desktop-h)] xl:pt-28 xl:pb-28"
+          : "min-h-[75vh] md:min-h-[85vh] xl:min-h-[var(--hero-desktop-h)] pt-10 pb-12 sm:pt-20 sm:pb-16 md:pt-28 md:pb-28"
       } ${
         isGradientMode ? getGradientPresetClass(bgSettings.gradientPreset) : "bg-transparent"
       }`}
@@ -281,7 +284,9 @@ export default function HeroSection() {
                 ? { filter: `blur(${bgSettings.blur}px)`, transform: "scale(1.06)" }
                 : undefined
             }
-            className={`${useFramedResponsive ? "hidden xl:block" : "block"} absolute inset-0 z-0 w-full h-full object-cover pointer-events-none select-none transition-opacity duration-500 ${getObjectPositionClass(
+            className={`${useFramedResponsive ? "hidden xl:block" : "block"} absolute inset-0 z-0 w-full h-full ${
+              desktopImageFit === "contain" ? "object-contain" : "object-cover"
+            } pointer-events-none select-none transition-opacity duration-500 ${getObjectPositionClass(
               bgSettings.objectPosition
             )}`}
           />

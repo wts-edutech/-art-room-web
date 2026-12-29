@@ -21,6 +21,8 @@ export interface HeroBgSettings {
   objectPosition: HeroBgPosition;
   // Responsive typography & layout customizer (per device)
   desktopTitleSize?: number; // 44 - 96 px
+  desktopHeight?: number; // 55 - 115 vh
+  desktopImageFit?: "cover" | "contain";
   tabletTitleSize?: number; // 24 - 60 px
   mobileTitleSize?: number; // 16 - 36 px
   mobileTitleWidth?: number; // 50 - 95 %
@@ -40,6 +42,8 @@ export const DEFAULT_HERO_BG_SETTINGS: HeroBgSettings = {
   textTheme: "dark",
   objectPosition: "center",
   desktopTitleSize: 76,
+  desktopHeight: 92,
+  desktopImageFit: "cover",
   tabletTitleSize: 38,
   mobileTitleSize: 23,
   mobileTitleWidth: 78,

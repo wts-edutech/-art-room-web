@@ -138,7 +138,7 @@ export async function POST(request: Request) {
           const parsed = JSON.parse(existingRow.value);
           if (typeof parsed?.imageUrl === "string") existingStoredImage = parsed.imageUrl;
           if (typeof parsed?.mobileImageUrl === "string") existingStoredMobileImage = parsed.mobileImageUrl;
-        } catch {}
+        } catch { }
       }
     }
 
@@ -149,7 +149,7 @@ export async function POST(request: Request) {
       try {
         const k = new URL(resolvedImageUrl, 'https://local.invalid').searchParams.get('key');
         if (k) resolvedImageUrl = `${R2_PREFIX}${k}`;
-      } catch {}
+      } catch { }
     } else if (resolvedImageUrl.startsWith('data:')) {
       resolvedImageUrl = await offloadDataUrl(resolvedImageUrl, `settings/hero_bg_${Date.now()}`);
     }
@@ -201,6 +201,11 @@ export async function POST(request: Request) {
       typeof val === "number" && !Number.isNaN(val) ? Math.max(min, Math.min(max, Math.round(val))) : fallback;
 
     const desktopTitleSize = clampNum(payload.desktopTitleSize, memorySettings.desktopTitleSize ?? 76, 44, 96);
+    const desktopHeight = clampNum(payload.desktopHeight, memorySettings.desktopHeight ?? 92, 55, 115);
+    const desktopImageFit: "cover" | "contain" =
+      payload.desktopImageFit === "contain" || payload.desktopImageFit === "cover"
+        ? payload.desktopImageFit
+        : (memorySettings.desktopImageFit || "cover");
     const tabletTitleSize = clampNum(payload.tabletTitleSize, memorySettings.tabletTitleSize ?? 38, 24, 60);
     const mobileTitleSize = clampNum(payload.mobileTitleSize, memorySettings.mobileTitleSize ?? 23, 16, 36);
     const mobileTitleWidth = clampNum(payload.mobileTitleWidth, memorySettings.mobileTitleWidth ?? 78, 50, 95);
@@ -220,6 +225,8 @@ export async function POST(request: Request) {
       textTheme,
       objectPosition,
       desktopTitleSize,
+      desktopHeight,
+      desktopImageFit,
       tabletTitleSize,
       mobileTitleSize,
       mobileTitleWidth,
