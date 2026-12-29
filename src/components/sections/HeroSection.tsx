@@ -82,15 +82,50 @@ export default function HeroSection() {
   const isLightText = (hasCustomImage || isGradientMode) && bgSettings.textTheme === "light";
   const overlayStyle = hasCustomImage ? getOverlayStyle(bgSettings.overlayColor, bgSettings.overlayOpacity) : null;
 
+  const useMobileBanner = hasCustomImage && !isLightText;
+
   return (
     <section
-      className={`relative w-full min-h-[75vh] md:min-h-[85vh] flex items-center justify-center overflow-hidden pt-10 pb-12 sm:pt-20 sm:pb-16 md:pt-28 md:pb-28 ${
+      className={`relative w-full flex flex-col md:flex-row items-center justify-center overflow-hidden ${
+        useMobileBanner
+          ? "min-h-0 pt-0 pb-10 sm:pb-14 md:min-h-[85vh] md:pt-28 md:pb-28"
+          : "min-h-[75vh] md:min-h-[85vh] pt-10 pb-12 sm:pt-20 sm:pb-16 md:pt-28 md:pb-28"
+      } ${
         isGradientMode ? getGradientPresetClass(bgSettings.gradientPreset) : "bg-transparent"
       }`}
     >
       {/* Background Layer */}
       {hasCustomImage ? (
         <>
+          {/* Mobile Banner (for light-theme images so left/right artwork is never cropped off on phones) */}
+          {useMobileBanner && (
+            <div className="relative w-full md:hidden overflow-hidden select-none">
+              <img
+                src={bgSettings.imageUrl}
+                alt=""
+                aria-hidden="true"
+                onError={() => setBgImageError(true)}
+                style={bgSettings.blur > 0 ? { filter: `blur(${bgSettings.blur}px)` } : undefined}
+                className="w-full h-auto block object-contain"
+              />
+              {overlayStyle && (
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={overlayStyle}
+                />
+              )}
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-14 pointer-events-none"
+                style={{
+                  background:
+                    "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.65) 60%, #ffffff 100%)",
+                }}
+              />
+            </div>
+          )}
+
+          {/* Desktop Full-Bleed Background (and Mobile when dark/light-text theme) */}
           <img
             src={bgSettings.imageUrl}
             alt=""
@@ -101,20 +136,20 @@ export default function HeroSection() {
                 ? { filter: `blur(${bgSettings.blur}px)`, transform: "scale(1.06)" }
                 : undefined
             }
-            className={`absolute inset-0 z-0 w-full h-full object-cover pointer-events-none select-none transition-opacity duration-500 ${getObjectPositionClass(
+            className={`${useMobileBanner ? "hidden md:block" : "block"} absolute inset-0 z-0 w-full h-full object-cover pointer-events-none select-none transition-opacity duration-500 ${getObjectPositionClass(
               bgSettings.objectPosition
             )}`}
           />
           {overlayStyle && (
             <div
-              className="absolute inset-0 z-0 pointer-events-none transition-colors duration-300"
+              className={`${useMobileBanner ? "hidden md:block" : "block"} absolute inset-0 z-0 pointer-events-none transition-colors duration-300`}
               style={overlayStyle}
             />
           )}
           {/* Smooth bottom fade into white section below (eliminates hard seam) */}
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-28 sm:h-36 md:h-44 z-[1] pointer-events-none"
+            className={`${useMobileBanner ? "hidden md:block" : "block"} absolute inset-x-0 bottom-0 h-28 sm:h-36 md:h-44 z-[1] pointer-events-none`}
             style={{
               background:
                 "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.35) 40%, rgba(255,255,255,0.82) 78%, #ffffff 100%)",
@@ -144,7 +179,11 @@ export default function HeroSection() {
         </>
       )}
 
-      <div className="container mx-auto px-4 sm:px-6 relative z-10 flex flex-col items-center text-center max-w-5xl">
+      <div
+        className={`container mx-auto px-4 sm:px-6 relative z-10 flex flex-col items-center text-center max-w-5xl ${
+          useMobileBanner ? "-mt-5 md:mt-0" : ""
+        }`}
+      >
         {/* 1. School Name Capsule Badge */}
         <div className="animate-in fade-in slide-in-from-bottom-6 duration-700 delay-100 fill-mode-both mb-5 sm:mb-8 md:mb-10">
           <span
