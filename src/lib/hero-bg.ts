@@ -12,24 +12,39 @@ export type HeroBgPosition = "center" | "top" | "bottom";
 export interface HeroBgSettings {
   mode: HeroBgMode;
   imageUrl: string;
+  mobileImageUrl?: string;
   gradientPreset: HeroBgGradientPreset;
   overlayColor: HeroBgOverlayColor;
   overlayOpacity: number; // 0 - 85
   blur: number; // 0 - 12 (px)
   textTheme: HeroBgTextTheme;
   objectPosition: HeroBgPosition;
+  // Responsive typography & layout customizer (per device)
+  desktopTitleSize?: number; // 44 - 96 px
+  tabletTitleSize?: number; // 24 - 60 px
+  mobileTitleSize?: number; // 16 - 36 px
+  mobileTitleWidth?: number; // 50 - 95 %
+  mobileTextOffsetY?: number; // -30 to +40 px
+  centerGlow?: number; // 0 - 100 %
   updatedAt?: string;
 }
 
 export const DEFAULT_HERO_BG_SETTINGS: HeroBgSettings = {
   mode: "default",
   imageUrl: "",
+  mobileImageUrl: "",
   gradientPreset: "pastel-studio",
   overlayColor: "white",
   overlayOpacity: 55,
   blur: 0,
   textTheme: "dark",
   objectPosition: "center",
+  desktopTitleSize: 76,
+  tabletTitleSize: 38,
+  mobileTitleSize: 23,
+  mobileTitleWidth: 78,
+  mobileTextOffsetY: 0,
+  centerGlow: 85,
 };
 
 export interface GradientPresetInfo {

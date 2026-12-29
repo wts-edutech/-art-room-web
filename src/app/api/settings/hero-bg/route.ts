@@ -53,7 +53,16 @@ function toClientHeroBgSettings(settings: HeroBgSettings): HeroBgSettings {
     const v = encodeURIComponent(settings.updatedAt || '1');
     publicUrl = `/api/media?type=setting&name=hero_bg&v=${v}`;
   }
-  return { ...settings, imageUrl: publicUrl };
+
+  let publicMobileUrl = settings.mobileImageUrl || "";
+  if (publicMobileUrl.startsWith(R2_PREFIX)) {
+    publicMobileUrl = resolveR2Url(publicMobileUrl) || "";
+  } else if (publicMobileUrl.startsWith('data:')) {
+    const v = encodeURIComponent(settings.updatedAt || '1');
+    publicMobileUrl = `/api/media?type=setting&name=hero_bg_mobile&v=${v}`;
+  }
+
+  return { ...settings, imageUrl: publicUrl, mobileImageUrl: publicMobileUrl };
 }
 
 const VALID_MODES: HeroBgMode[] = ["default", "image", "gradient"];
@@ -116,6 +125,7 @@ export async function POST(request: Request) {
 
     const d1 = await getD1();
     let existingStoredImage = memorySettings.imageUrl || "";
+    let existingStoredMobileImage = memorySettings.mobileImageUrl || "";
     if (d1) {
       await ensureSettingsTable(d1);
       const existingRow: any = await d1
@@ -127,12 +137,13 @@ export async function POST(request: Request) {
         try {
           const parsed = JSON.parse(existingRow.value);
           if (typeof parsed?.imageUrl === "string") existingStoredImage = parsed.imageUrl;
+          if (typeof parsed?.mobileImageUrl === "string") existingStoredMobileImage = parsed.mobileImageUrl;
         } catch {}
       }
     }
 
     let resolvedImageUrl = typeof payload.imageUrl === "string" ? payload.imageUrl.trim() : existingStoredImage;
-    if (resolvedImageUrl.includes('/api/media?type=setting&name=hero_bg')) {
+    if (resolvedImageUrl.includes('/api/media?type=setting&name=hero_bg') && !resolvedImageUrl.includes('hero_bg_mobile')) {
       resolvedImageUrl = existingStoredImage;
     } else if (resolvedImageUrl.startsWith('/api/media?key=')) {
       try {
@@ -141,6 +152,19 @@ export async function POST(request: Request) {
       } catch {}
     } else if (resolvedImageUrl.startsWith('data:')) {
       resolvedImageUrl = await offloadDataUrl(resolvedImageUrl, `settings/hero_bg_${Date.now()}`);
+    }
+
+    let resolvedMobileImageUrl =
+      typeof payload.mobileImageUrl === "string" ? payload.mobileImageUrl.trim() : existingStoredMobileImage;
+    if (resolvedMobileImageUrl.includes('/api/media?type=setting&name=hero_bg_mobile')) {
+      resolvedMobileImageUrl = existingStoredMobileImage;
+    } else if (resolvedMobileImageUrl.startsWith('/api/media?key=')) {
+      try {
+        const k = new URL(resolvedMobileImageUrl, 'https://local.invalid').searchParams.get('key');
+        if (k) resolvedMobileImageUrl = `${R2_PREFIX}${k}`;
+      } catch {}
+    } else if (resolvedMobileImageUrl.startsWith('data:')) {
+      resolvedMobileImageUrl = await offloadDataUrl(resolvedMobileImageUrl, `settings/hero_bg_mobile_${Date.now()}`);
     }
 
     const mode: HeroBgMode = VALID_MODES.includes(payload.mode as HeroBgMode)
@@ -173,17 +197,34 @@ export async function POST(request: Request) {
         ? Math.max(0, Math.min(12, Math.round(payload.blur)))
         : (memorySettings.blur ?? 0);
 
+    const clampNum = (val: unknown, fallback: number, min: number, max: number) =>
+      typeof val === "number" && !Number.isNaN(val) ? Math.max(min, Math.min(max, Math.round(val))) : fallback;
+
+    const desktopTitleSize = clampNum(payload.desktopTitleSize, memorySettings.desktopTitleSize ?? 76, 44, 96);
+    const tabletTitleSize = clampNum(payload.tabletTitleSize, memorySettings.tabletTitleSize ?? 38, 24, 60);
+    const mobileTitleSize = clampNum(payload.mobileTitleSize, memorySettings.mobileTitleSize ?? 23, 16, 36);
+    const mobileTitleWidth = clampNum(payload.mobileTitleWidth, memorySettings.mobileTitleWidth ?? 78, 50, 95);
+    const mobileTextOffsetY = clampNum(payload.mobileTextOffsetY, memorySettings.mobileTextOffsetY ?? 0, -30, 40);
+    const centerGlow = clampNum(payload.centerGlow, memorySettings.centerGlow ?? 85, 0, 100);
+
     const updatedAt = new Date().toISOString();
 
     const newSettings: HeroBgSettings = {
       mode,
       imageUrl: resolvedImageUrl,
+      mobileImageUrl: resolvedMobileImageUrl,
       gradientPreset,
       overlayColor,
       overlayOpacity,
       blur,
       textTheme,
       objectPosition,
+      desktopTitleSize,
+      tabletTitleSize,
+      mobileTitleSize,
+      mobileTitleWidth,
+      mobileTextOffsetY,
+      centerGlow,
       updatedAt,
     };
 

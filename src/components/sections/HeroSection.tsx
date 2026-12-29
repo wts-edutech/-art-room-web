@@ -78,9 +78,17 @@ export default function HeroSection() {
   }, []);
 
   const hasCustomImage = bgSettings.mode === "image" && Boolean(bgSettings.imageUrl) && !bgImageError;
+  const mobileImageSrc = (bgSettings.mobileImageUrl && bgSettings.mobileImageUrl.trim()) || bgSettings.imageUrl;
   const isGradientMode = bgSettings.mode === "gradient";
   const isLightText = (hasCustomImage || isGradientMode) && bgSettings.textTheme === "light";
   const overlayStyle = hasCustomImage ? getOverlayStyle(bgSettings.overlayColor, bgSettings.overlayOpacity) : null;
+
+  const desktopTitlePx = bgSettings.desktopTitleSize ?? 76;
+  const tabletTitlePx = bgSettings.tabletTitleSize ?? 38;
+  const mobileTitlePx = bgSettings.mobileTitleSize ?? 23;
+  const mobileTitleW = bgSettings.mobileTitleWidth ?? 78;
+  const mobileOffsetY = bgSettings.mobileTextOffsetY ?? 0;
+  const centerGlowAlpha = Math.max(0, Math.min(100, bgSettings.centerGlow ?? 85)) / 100;
 
   // For custom image backgrounds on mobile/iPad (< 1280px), use a natural-aspect-ratio frame
   // so 100% of left & right artwork is ALWAYS visible with the title centered right between them.
@@ -88,6 +96,13 @@ export default function HeroSection() {
 
   return (
     <section
+      style={{
+        ["--hero-title-mobile" as any]: `${mobileTitlePx}px`,
+        ["--hero-title-tablet" as any]: `${tabletTitlePx}px`,
+        ["--hero-title-desktop" as any]: `${desktopTitlePx}px`,
+        ["--hero-mobile-w" as any]: `${mobileTitleW}%`,
+        ["--hero-mobile-y" as any]: `${mobileOffsetY}px`,
+      }}
       className={`relative w-full flex flex-col xl:flex-row items-center justify-center overflow-hidden ${
         useFramedResponsive
           ? "min-h-0 pt-0 pb-4 sm:pb-0 xl:min-h-[85vh] xl:pt-28 xl:pb-28"
@@ -105,7 +120,7 @@ export default function HeroSection() {
           <div className="relative w-full overflow-hidden select-none bg-white">
             {/* Full uncropped artwork sets the exact natural aspect ratio height */}
             <img
-              src={bgSettings.imageUrl}
+              src={mobileImageSrc}
               alt=""
               aria-hidden="true"
               onError={() => setBgImageError(true)}
@@ -119,14 +134,17 @@ export default function HeroSection() {
               />
             )}
             {/* Subtle center radial spotlight: keeps left/right characters vivid while making center text razor-sharp */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 z-[1] pointer-events-none"
-              style={{
-                background:
-                  "radial-gradient(ellipse 58% 68% at 50% 52%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.65) 55%, rgba(255,255,255,0) 100%)",
-              }}
-            />
+            {centerGlowAlpha > 0 && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 z-[1] pointer-events-none"
+                style={{
+                  background: `radial-gradient(ellipse 62% 70% at 50% 52%, rgba(255,255,255,${centerGlowAlpha.toFixed(
+                    2
+                  )}) 0%, rgba(255,255,255,${(centerGlowAlpha * 0.68).toFixed(2)}) 55%, rgba(255,255,255,0) 100%)`,
+                }}
+              />
+            )}
             {/* Smooth bottom white fade so there is never a hard horizontal seam */}
             <div
               aria-hidden="true"
@@ -138,16 +156,16 @@ export default function HeroSection() {
             />
 
             {/* Centered Overlay Content inside the white middle between left & right characters */}
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-3 sm:px-6">
-              <div className="flex flex-col items-center max-w-[74%] sm:max-w-[62%] md:max-w-[60%] lg:max-w-[58%]">
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-2 sm:px-6">
+              <div className="flex flex-col items-center max-w-[var(--hero-mobile-w)] sm:max-w-[64%] md:max-w-[62%] lg:max-w-[60%] translate-y-[var(--hero-mobile-y)] sm:translate-y-0">
                 {/* School Badge */}
                 <span className="inline-flex items-center gap-1.5 py-1 px-3 sm:py-1.5 sm:px-4 md:py-1.5 md:px-5 rounded-full bg-red-50/95 text-red-600 font-semibold text-[10px] min-[375px]:text-[11px] sm:text-xs md:text-sm border border-red-200/90 shadow-xs backdrop-blur-xs select-none mb-1.5 sm:mb-3 md:mb-4 whitespace-nowrap">
                   <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-red-600 animate-pulse shrink-0" />
                   โรงเรียนวชิรธรรมสาธิต
                 </span>
 
-                {/* 2-Line Headline — Bold, prominent & razor-sharp on every phone and iPad */}
-                <h1 className="text-[19px] min-[360px]:text-[21px] min-[400px]:text-[23px] min-[440px]:text-[25px] sm:text-3xl md:text-4xl lg:text-5xl font-extrabold font-heading text-gray-950 leading-[1.22] tracking-tight mb-0 sm:mb-2.5 md:mb-4 [text-shadow:0_2px_12px_rgba(255,255,255,0.98)]">
+                {/* 2-Line Headline — Dynamic size controlled from Admin per device */}
+                <h1 className="text-[length:var(--hero-title-mobile)] sm:text-[length:var(--hero-title-tablet)] font-extrabold font-heading text-gray-950 leading-[1.2] tracking-tight mb-0 sm:mb-2.5 md:mb-4 [text-shadow:0_2px_12px_rgba(255,255,255,0.98)]">
                   พื้นที่รวบรวมไอเดีย <br />
                   <span className="text-[#e11d48] bg-gradient-to-r from-red-600 via-rose-600 to-pink-600 bg-clip-text text-transparent drop-shadow-[0_1px_8px_rgba(255,255,255,0.95)]">
                     กิจกรรม สื่อ เทคนิคการสอน
@@ -331,7 +349,7 @@ export default function HeroSection() {
 
         {/* 2. Big 2-Line Headline */}
         <h1
-          className={`text-3xl sm:text-5xl md:text-6xl lg:text-[5.2rem] font-bold font-heading mb-5 sm:mb-8 leading-[1.2] sm:leading-[1.15] tracking-tight animate-in fade-in slide-in-from-bottom-8 duration-900 delay-200 fill-mode-both ${
+          className={`text-3xl sm:text-5xl md:text-6xl xl:text-[length:var(--hero-title-desktop)] font-bold font-heading mb-5 sm:mb-8 leading-[1.2] sm:leading-[1.15] tracking-tight animate-in fade-in slide-in-from-bottom-8 duration-900 delay-200 fill-mode-both ${
             isLightText ? "text-white drop-shadow-sm" : "text-gray-900"
           }`}
         >
