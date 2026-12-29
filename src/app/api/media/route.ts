@@ -233,10 +233,16 @@ export async function GET(request: Request) {
       return res || new Response('Avatar not found', { status: 404 });
     }
 
-    // 10. Settings logo/mascot (/api/media?type=setting&name=logo|mascot&v=...)
+    // 10. Settings logo/mascot/hero_bg (/api/media?type=setting&name=logo|mascot|hero_bg&v=...)
     if (type === 'setting') {
-      const name = searchParams.get('name') === 'mascot' ? 'mascot' : 'logo';
-      const settingKey = name === 'mascot' ? 'site_mascot_settings' : 'site_logo_settings';
+      const rawName = searchParams.get('name');
+      const name = rawName === 'mascot' ? 'mascot' : rawName === 'hero_bg' ? 'hero_bg' : 'logo';
+      const settingKey =
+        name === 'mascot'
+          ? 'site_mascot_settings'
+          : name === 'hero_bg'
+            ? 'hero_background_settings'
+            : 'site_logo_settings';
       const row: any = await d1
         .prepare('SELECT value FROM site_settings WHERE key = ?')
         .bind(settingKey)
@@ -246,8 +252,22 @@ export async function GET(request: Request) {
       if (row?.value) {
         try {
           const parsed = JSON.parse(row.value);
-          target = name === 'mascot' ? parsed?.mascotUrl : parsed?.logoUrl;
+          target =
+            name === 'mascot'
+              ? parsed?.mascotUrl
+              : name === 'hero_bg'
+                ? parsed?.imageUrl
+                : parsed?.logoUrl;
         } catch {}
+      }
+
+      if (name === 'hero_bg') {
+        if (!target) return new Response('Hero background not found', { status: 404 });
+        const res = await serveStoredMedia(target, request, {
+          selfPath: '/api/media',
+          cacheControl: 'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800',
+        });
+        return res || new Response('Hero background not found', { status: 404 });
       }
 
       const fallback = name === 'mascot' ? '/images/artroom-mascot-custom.png' : '/artroom-logo.png';

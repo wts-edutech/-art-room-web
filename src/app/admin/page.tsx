@@ -73,6 +73,7 @@ const AdminSecurityTab = dynamic(() => import("@/components/admin/AdminSecurityT
 const DownloadsTab = dynamic(() => import("@/components/admin/DownloadsTab"), { ssr: false, loading: TabLoadingFallback });
 const SiteLogoSettingsSection = dynamic(() => import("@/components/admin/SiteLogoSettingsSection"), { ssr: false, loading: TabLoadingFallback });
 const MascotSettingsSection = dynamic(() => import("@/components/admin/MascotSettingsSection"), { ssr: false, loading: TabLoadingFallback });
+const HeroBgSettingsSection = dynamic(() => import("@/components/admin/HeroBgSettingsSection"), { ssr: false, loading: TabLoadingFallback });
 
 type AdminTabKey = 
   | "submissionsCenter" 
@@ -93,6 +94,7 @@ type AdminTabKey =
   | "ideas" 
   | "teachers" 
   | "heroButton" 
+  | "heroBackground"
   | "siteLogo"
   | "siteMascot"
   | "comments" 
@@ -161,6 +163,7 @@ const ADMIN_CATEGORIES: AdminMenuCategory[] = [
     items: [
       { key: "siteLogo", label: "ตั้งค่ารูปโลโก้ & แบรนด์", sublabel: "Logo & Brand Customizer", icon: ImageIcon, isSpecial: true },
       { key: "siteMascot", label: "ตั้งค่ามาสคอต (Back to Top)", sublabel: "เปลี่ยนรูปตัวการ์ตูนมุมขวาล่าง", icon: Sparkles, isSpecial: true },
+      { key: "heroBackground", label: "ตั้งค่าพื้นหลังหน้าแรก", sublabel: "เปลี่ยนรูป/สีแบล็คกราวด์ Hero", icon: ImageIcon, isSpecial: true },
       { key: "heroButton", label: "ตั้งค่าปุ่ม AI Art Model", sublabel: "Hero Section Link", icon: Sparkles, isSpecial: true },
       { key: "adminSecurity", label: "ศูนย์ความปลอดภัย & Master PIN", sublabel: "เปลี่ยนรหัส / เตะอุปกรณ์ / K1234", icon: KeyRound, badge: "Master", isSpecial: true },
     ]
@@ -817,6 +820,7 @@ export default function AdminPage() {
                 {activeTab === "comments" && <CommentsModerationTab />}
                 {activeTab === "siteLogo" && <SiteLogoSettingsSection />}
                 {activeTab === "siteMascot" && <MascotSettingsSection />}
+                {activeTab === "heroBackground" && <HeroBgSettingsSection />}
                 {activeTab === "heroButton" && <HeroButtonTab />}
                 {activeTab === "adminSecurity" && <AdminSecurityTab />}
               </>
