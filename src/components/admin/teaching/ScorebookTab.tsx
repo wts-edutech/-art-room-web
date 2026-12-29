@@ -811,10 +811,10 @@ export default function ScorebookTab() {
 
     if (lineTargetMode === "photo_issues") {
       if (photoIssueSummary.length === 0) {
-        return `แจ้งผลการตรวจคุณภาพภาพถ่ายผลงาน (${roomLabel})\nข้อมูล ณ วันที่ ${todayStr}\n\nยังไม่มีรายการแจ้งเตือนเรื่องการถ่ายภาพในชิ้นงานที่เลือก`;
+        return `แจ้งผลการตรวจคุณภาพภาพถ่ายผลงาน วิชาศิลปะ (${roomLabel})\nข้อมูล ณ วันที่ ${todayStr}\n\nยังไม่มีรายการแจ้งเตือนเรื่องการถ่ายภาพในชิ้นงานที่เลือก`;
       }
       const lines = [
-        `แจ้งเตือนเรื่องการถ่ายภาพผลงานส่งในระบบ (${roomLabel})`,
+        `แจ้งเตือนเรื่องการถ่ายภาพผลงานส่งในระบบ วิชาศิลปะ (${roomLabel})`,
         `ข้อมูล ณ วันที่ ${todayStr} • จำนวน ${photoIssueSummary.length} คน`,
         ``,
         ...photoIssueSummary.flatMap(({ row: r, details }) =>
@@ -840,10 +840,10 @@ export default function ScorebookTab() {
       }
       const missingStudents = lineMissingStats.studentsWithMissing;
       if (missingStudents.length === 0) {
-        return `✅ แจ้งผลส่งงานศิลปะ (${roomLabel})\nข้อมูล ณ วันที่ ${todayStr}\n\n🎉 นักเรียนทุกคนส่งงานที่เลือกครบทุกชิ้นแล้วครับ/ค่ะ!`;
+        return `✅ แจ้งผลส่งงาน วิชาศิลปะ (${roomLabel})\nข้อมูล ณ วันที่ ${todayStr}\n\n🎉 นักเรียนทุกคนส่งงานที่เลือกครบทุกชิ้นแล้วครับ/ค่ะ!`;
       }
       const lines = [
-        `📢 แจ้งเตือนติดตามงานค้างส่ง (${roomLabel})`,
+        `📢 แจ้งเตือนติดตามงานค้างส่ง วิชาศิลปะ (${roomLabel})`,
         `📅 ข้อมูล ณ วันที่ ${todayStr} • ค้างส่ง ${missingStudents.length} จาก ${tableRows.length} คน`,
         ``,
         ...missingStudents.map(
@@ -863,11 +863,11 @@ export default function ScorebookTab() {
     const missingForAss = lineMissingStats.studentsWithMissing;
 
     if (missingForAss.length === 0) {
-      return `✅ แจ้งผลส่งงาน: ${ass.title} (${roomLabel})\n🎉 นักเรียนส่งงานนี้ครบทุกคนแล้วครับ/ค่ะ!`;
+      return `✅ แจ้งผลส่งงาน วิชาศิลปะ: ${ass.title} (${roomLabel})\n🎉 นักเรียนส่งงานนี้ครบทุกคนแล้วครับ/ค่ะ!`;
     }
 
     const lines = [
-      `📢 แจ้งเตือนส่งงาน: ${ass.title}`,
+      `📢 แจ้งเตือนส่งงาน วิชาศิลปะ: ${ass.title}`,
       `🏫 ${roomLabel} • ยังไม่ส่ง ${missingForAss.length} จาก ${tableRows.length} คน`,
       ``,
       ...missingForAss.map(({ row: r }) => {

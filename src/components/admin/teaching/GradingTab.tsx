@@ -322,7 +322,7 @@ export default function GradingTab({ preselectedAssignmentId }: { preselectedAss
     const rollSummary = formatRollRanges(missingStudents, currentClassStudents.length);
 
     const lines = [
-      `📢 แจ้งเตือนส่งงาน: ${titleText}`,
+      `📢 แจ้งเตือนส่งงาน วิชาศิลปะ: ${titleText}`,
       `🏫 ระดับชั้น/ห้อง: ${roomText}`,
       `❌ ยังไม่ส่งงาน (${missingStudents.length} จาก ${currentClassStudents.length} คน):`,
       `👉 สรุป: ${rollSummary}`,
