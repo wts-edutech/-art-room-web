@@ -778,6 +778,18 @@ export default function SubmissionsCenterTab() {
                               >
                                 <ExternalLink className="w-4 h-4" />
                               </a>
+                            ) : item.status !== "resubmit" &&
+                              (item.status === "graded" ||
+                                (item.score !== null && item.score !== undefined) ||
+                                (item.concept || "").includes("ใบงานจริง")) ? (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenInspect(item)}
+                                className="w-10 h-10 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 hover:bg-emerald-100 transition-colors cursor-pointer"
+                                title="ส่งใบงานจริงกับครูผู้สอน (บันทึกคะแนนแล้ว)"
+                              >
+                                <FileText className="w-4 h-4" />
+                              </button>
                             ) : (
                               <button
                                 type="button"
@@ -933,6 +945,26 @@ export default function SubmissionsCenterTab() {
 
                 if (subImages.length === 0) {
                   if (inspectItem.type === 'assignment' && !inspectItem.externalLink && !inspectItem.fileUrl) {
+                    const isPaperSubmission =
+                      inspectItem.status !== 'resubmit' &&
+                      (inspectItem.status === 'graded' ||
+                        (inspectItem.score !== null && inspectItem.score !== undefined) ||
+                        (inspectItem.concept || '').includes('ใบงานจริง'));
+
+                    if (isPaperSubmission) {
+                      return (
+                        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2.5">
+                          <FileText className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="font-bold">ส่งใบงานจริงกับครูผู้สอน (ไม่มีไฟล์รูปแนบในระบบ)</p>
+                            <p className="text-emerald-700/90 mt-0.5">
+                              รายการนี้บันทึกคะแนนจากการส่งใบงานกระดาษ/ชิ้นงานจริงกับครูผู้สอนโดยตรง
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    }
+
                     return (
                       <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5">
                         <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
